@@ -113,6 +113,134 @@ class RootBridgeScriptTest {
         assertTrue(result.err, result.err.contains("root helper stopped"))
     }
 
+    private fun bridge(
+        rootfs: File,
+        privateDir: File,
+        spool: File,
+        startSu: (String, File) -> Process,
+    ) = RootBridge(
+        rootfs = rootfs,
+        privateDir = privateDir,
+        appPid = ProcessHandle.current().pid(),
+        startSu = startSu,
+        hostShell = "/bin/sh",
+        guestSpool = spool.absolutePath,
+        hostSpool = spool,
+    )
+
+    private fun fakeSu(privateDir: File): (String, File) -> Process = { _, log ->
+        ProcessBuilder("/bin/sh", File(privateDir, "ocsu-helper.sh").absolutePath)
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
+            .start()
+    }
+
+    @Test
+    fun `prepare installs ocsu and watcher runs a fake su helper on first request`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge = bridge(rootfs, privateDir, spool, fakeSu(privateDir))
+        bridge.prepare()
+        try {
+            val client = File(rootfs, "usr/local/bin/ocsu")
+            assertTrue(client.canExecute())
+            assertTrue(File(spool, "requests").isDirectory)
+            val result = run("/bin/sh", client.absolutePath, "echo", "hello root")
+            assertEquals(result.err, 0, result.code)
+            assertEquals("hello root\n", result.out)
+        } finally {
+            bridge.stop()
+        }
+        assertTrue(!File(spool, "helper.alive").exists())
+    }
+
+    @Test
+    fun `a denied su writes unavailable and the waiting client exits one`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge =
+            bridge(rootfs, privateDir, spool) { _, _ ->
+                ProcessBuilder("/bin/sh", "-c", "exit 1").start()
+            }
+        bridge.prepare()
+        try {
+            val result = run("/bin/sh", File(rootfs, "usr/local/bin/ocsu").absolutePath, "id")
+            assertEquals(1, result.code)
+            assertTrue(result.err, result.err.contains("root access"))
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
+    fun `a second request waits for the first and both finish`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge = bridge(rootfs, privateDir, spool, fakeSu(privateDir))
+        bridge.prepare()
+        try {
+            val client = File(rootfs, "usr/local/bin/ocsu").absolutePath
+            val out1 = temp.newFile()
+            val err1 = temp.newFile()
+            val out2 = temp.newFile()
+            val err2 = temp.newFile()
+            val p1 =
+                ProcessBuilder("/bin/sh", client, "sh", "-c", "sleep 0.5; echo one")
+                    .redirectOutput(out1)
+                    .redirectError(err1)
+                    .start()
+            Thread.sleep(150)
+            val p2 =
+                ProcessBuilder("/bin/sh", client, "echo", "two")
+                    .redirectOutput(out2)
+                    .redirectError(err2)
+                    .start()
+            assertTrue(p1.waitFor(10, TimeUnit.SECONDS))
+            assertTrue(p2.waitFor(10, TimeUnit.SECONDS))
+            assertEquals(err1.readText(), 0, p1.exitValue())
+            assertEquals("one\n", out1.readText())
+            assertEquals(err2.readText(), 0, p2.exitValue())
+            assertEquals("two\n", out2.readText())
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
+    fun `stop cancels a running root command and releases the waiting client`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge = bridge(rootfs, privateDir, spool, fakeSu(privateDir))
+        bridge.prepare()
+        try {
+            val out = temp.newFile()
+            val err = temp.newFile()
+            val waiting =
+                ProcessBuilder(
+                    "/bin/sh",
+                    File(rootfs, "usr/local/bin/ocsu").absolutePath,
+                    "sleep",
+                    "5",
+                )
+                    .redirectOutput(out)
+                    .redirectError(err)
+                    .start()
+            awaitFile(File(spool, "helper.alive"))
+            Thread.sleep(300)
+            bridge.stop()
+            assertTrue(waiting.waitFor(10, TimeUnit.SECONDS))
+            assertEquals(1, waiting.exitValue())
+            assertTrue(err.readText().isNotEmpty())
+            assertTrue(!File(spool, "helper.alive").exists())
+        } finally {
+            bridge.stop()
+        }
+    }
+
     @Test
     fun `client and helper quote the spool path and helper command`() {
         assertEquals("'/data/a'\"'\"'b'", RootBridge.shQuote("/data/a'b"))

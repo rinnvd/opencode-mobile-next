@@ -44,6 +44,7 @@ class BuiltinLinux(private val context: Context) {
 
     val home = File(context.filesDir, "linux")
     val rootfs = File(home, "ubuntu")
+    private val rootBridge by lazy { RootBridge(rootfs, home, AndroidProcess.myPid().toLong()) }
     private val projectStorage =
         BuiltinProjectStorage(
             context.filesDir,
@@ -1173,6 +1174,12 @@ class BuiltinLinux(private val context: Context) {
         AndroidGroupNames.apply(rootfs)
         GuestSystemGroups.apply(rootfs)
         projectStorage.prepare()
+        // Real root on a rooted phone: `ocsu` inside Ubuntu reaches a host helper through KernelSU su.
+        try {
+            rootBridge.prepare()
+        } catch (error: Exception) {
+            Log.w(TAG, "Root bridge not prepared: ${error.javaClass.simpleName}")
+        }
         // New Git objects as plain files, never link2symlink links (see
         // BuiltinGitConfig). Best effort: a failure never blocks a launch.
         try {
@@ -6929,6 +6936,7 @@ exec gc supervisor run
         }
         // Stop removed the active copy; uninstall also sweeps inactive profile copies.
         phoneEngine.eraseAllCredentialCopies()
+        rootBridge.stop()
         // Migration must succeed before any runtime data is removed.
         projectStorage.removeRuntime(alsoDeleteProjects)
         rootfsSize.forget()

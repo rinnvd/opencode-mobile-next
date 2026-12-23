@@ -17,7 +17,215 @@ internal class RootBridge(
     private val startSu: (String, File) -> Process = ::defaultStartSu,
     private val hostShell: String = "/system/bin/sh",
     private val guestSpool: String = GUEST_SPOOL,
+    private val hostSpool: File = File(rootfs, guestSpool.trimStart('/')),
 ) {
+    private val spool = hostSpool
+    private val requestsDir = File(spool, "requests")
+    private val resultsDir = File(spool, "results")
+    private val clientFile = File(rootfs, GUEST_CLIENT.trimStart('/'))
+    private val helperFile = File(privateDir, "ocsu-helper.sh")
+    private val watchAlive = File(spool, "watch.alive")
+    private val helperAlive = File(spool, "helper.alive")
+    private val unavailable = File(spool, "unavailable")
+    private val stopMarker = File(spool, "stop")
+    private val helperLog = File(spool, "helper.log")
+
+    @Volatile private var watcher: Thread? = null
+    @Volatile private var helper: Process? = null
+    @Volatile private var running = false
+    private var launchedFor = emptySet<String>()
+    private var failed = emptySet<String>()
+
+    @Synchronized
+    fun prepare() {
+        if (!rootfs.isDirectory) return
+        makeWorldDirectory(spool)
+        makeWorldDirectory(requestsDir)
+        makeWorldDirectory(resultsDir)
+        writeScript(clientFile, clientScript(guestSpool), executable = true)
+        privateDir.mkdirs()
+        writeScript(
+            helperFile,
+            helperScript(spool.absolutePath, appPid, hostShell),
+            executable = true,
+        )
+        if (running) return
+        stopMarker.delete()
+        unavailable.delete()
+        helperAlive.delete()
+        writeTimestamp(watchAlive)
+        running = true
+        val thread =
+            Thread({ watch() }, "ocsu-watcher").apply {
+                isDaemon = true
+            }
+        watcher = thread
+        try {
+            thread.start()
+        } catch (error: Throwable) {
+            running = false
+            watcher = null
+            watchAlive.delete()
+            throw error
+        }
+    }
+
+    fun stop() {
+        val process: Process?
+        val thread: Thread?
+        synchronized(this) {
+            if (!running) return
+            running = false
+            try {
+                stopMarker.writeText("stop\n")
+            } catch (_: Exception) {
+            }
+            process = helper
+            helper = null
+            thread = watcher
+            watcher = null
+            launchedFor = emptySet()
+            failed = emptySet()
+        }
+        if (process != null && process.isAlive) {
+            try {
+                process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+            }
+            if (process.isAlive) {
+                process.destroy()
+                try {
+                    process.waitFor(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                }
+                if (process.isAlive) process.destroyForcibly()
+            }
+        }
+        if (thread != null && thread !== Thread.currentThread()) {
+            try {
+                thread.join(2000)
+            } catch (_: InterruptedException) {
+            }
+        }
+        watchAlive.delete()
+        helperAlive.delete()
+        stopMarker.delete()
+    }
+
+    private fun makeWorldDirectory(directory: File) {
+        directory.mkdirs()
+        directory.setReadable(true, false)
+        directory.setWritable(true, false)
+        directory.setExecutable(true, false)
+    }
+
+    private fun writeScript(file: File, content: String, executable: Boolean) {
+        file.parentFile?.mkdirs()
+        val temporary = File(file.parentFile, ".${file.name}.tmp")
+        temporary.writeText(content)
+        temporary.setReadable(true, false)
+        if (executable) {
+            temporary.setExecutable(true, false)
+        } else {
+            temporary.setExecutable(false, false)
+        }
+        if (!temporary.renameTo(file)) {
+            file.delete()
+            if (!temporary.renameTo(file)) {
+                temporary.delete()
+                error("cannot install ${file.path}")
+            }
+        }
+    }
+
+    private fun writeTimestamp(file: File) {
+        val temporary = File(file.parentFile, "${file.name}.tmp")
+        try {
+            temporary.writeText("${System.currentTimeMillis() / 1000}\n")
+            if (!temporary.renameTo(file)) {
+                file.delete()
+                if (!temporary.renameTo(file)) temporary.delete()
+            }
+        } catch (_: Exception) {
+            temporary.delete()
+        }
+    }
+
+    private fun writeUnavailable() {
+        if (unavailable.isFile) return
+        val temporary = File(spool, "unavailable.tmp")
+        try {
+            temporary.writeText("ocsu: root access was not granted or stopped\n")
+            temporary.setReadable(true, false)
+            if (!temporary.renameTo(unavailable)) {
+                temporary.delete()
+            }
+        } catch (_: Exception) {
+            temporary.delete()
+        }
+    }
+
+    private fun pendingRequests(): List<String> {
+        val names =
+            requestsDir.list()?.filter { it.endsWith(".req") && File(requestsDir, it).isFile }
+                ?: return emptyList()
+        return names.sorted()
+    }
+
+    private fun watch() {
+        var lastBeat = 0L
+        try {
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (now - lastBeat >= 400) {
+                    writeTimestamp(watchAlive)
+                    lastBeat = now
+                }
+                val pending = pendingRequests()
+                synchronized(this) {
+                    if (!running) return
+                    var active = helper
+                    if (active != null && !active.isAlive) {
+                        helper = null
+                        helperAlive.delete()
+                        failed = failed + (launchedFor intersect pending)
+                        active = null
+                    }
+                    if (pending.isEmpty()) {
+                        failed = emptySet()
+                        launchedFor = emptySet()
+                    } else if (active == null) {
+                        val retry = pending.filter { it !in failed }
+                        if (retry.isNotEmpty()) {
+                            unavailable.delete()
+                            helperAlive.delete()
+                            try {
+                                val process =
+                                    startSu(
+                                        "exec " + helperCommand(helperFile, hostShell),
+                                        helperLog,
+                                    )
+                                helper = process
+                                launchedFor = pending.toSet()
+                                failed = emptySet()
+                            } catch (_: Exception) {
+                                failed = failed + pending
+                                launchedFor = emptySet()
+                                writeUnavailable()
+                            }
+                        } else {
+                            writeUnavailable()
+                        }
+                    }
+                }
+                Thread.sleep(200)
+            }
+        } catch (_: InterruptedException) {
+        } finally {
+            watchAlive.delete()
+        }
+    }
+
     companion object {
         const val GUEST_CLIENT = "/usr/local/bin/ocsu"
         const val GUEST_SPOOL = "/run/ocsu"
