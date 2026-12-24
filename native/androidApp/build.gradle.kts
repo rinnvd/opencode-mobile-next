@@ -250,7 +250,7 @@ android {
             // The Kotlin API loads only libsherpa-onnx-jni.so + libonnxruntime.so (plan 10 §2.3).
             excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
             // A phone build ships one ABI (see singleAbi); release keeps arm64-v8a and x86_64.
-            if (singleAbi) excludes += listOf("**/libx86_64/**", "**/libx86/**", "**/libarmeabi-v7a/**")
+            if (singleAbi) excludes += listOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")
         }
     }
     productFlavors {
