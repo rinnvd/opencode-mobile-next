@@ -7,8 +7,8 @@ import java.io.File
  *
  * The app keeps proot as its own uid. A POSIX shell client inside Ubuntu drops a request in a
  * spool under the rootfs; a watcher in the app process starts a host-side helper through KernelSU
- * `su` when a request appears. The helper runs one request at a time as uid 0 and writes its
- * stdout, stderr, exit code and done marker back to the spool.
+ * `su` when a request appears. The helper runs every request as uid 0 in its own child and writes
+ * its streaming stdout/stderr, exit code and done marker back to the spool.
  */
 internal class RootBridge(
     private val rootfs: File,
@@ -278,6 +278,7 @@ tmp=${d}(mktemp "${d}requests/req.XXXXXX" 2>/dev/null) || {
 }
 id=${d}{tmp##*/}
 req="${d}requests/${d}id.req"
+out="${d}results/${d}id.out"
 
 quote_arg() {
   _rest=${d}1
@@ -318,26 +319,57 @@ mv -f "${d}tmp" "${d}req" 2>/dev/null || {
 }
 
 stale=0
+# Output streams while the command runs: the helper writes stdout and stderr straight to their
+# result files, and the client prints only the bytes it has not printed yet.
+out_pos=0
+err_pos=0
+next_pos=0
+follow() {
+  _file=${d}1
+  _pos=${d}2
+  _kind=${d}3
+  next_pos=${d}_pos
+  [ -f "${d}_file" ] || return 0
+  _size=${d}(wc -c < "${d}_file" 2>/dev/null)
+  case "${d}_size" in ''|*[!0-9]*) return 0 ;; esac
+  [ "${d}_size" -le "${d}_pos" ] && return 0
+  _bytes=${d}((_size - _pos))
+  # head -c keeps the read at the byte count just measured, so bytes appended during the copy are
+  # left for the next poll instead of being printed twice.
+  if [ "${d}_kind" = err ]; then
+    tail -c +${d}((_pos + 1)) "${d}_file" | head -c "${d}_bytes" >&2
+  else
+    tail -c +${d}((_pos + 1)) "${d}_file" | head -c "${d}_bytes"
+  fi
+  next_pos=${d}_size
+}
+
 while :; do
   if [ -f "${d}results/${d}id.done" ]; then
-    [ -f "${d}results/${d}id.out" ] && cat "${d}results/${d}id.out"
-    [ -f "${d}results/${d}id.err" ] && cat "${d}results/${d}id.err" >&2
+    follow "${d}out" "${d}out_pos" out
+    out_pos=${d}next_pos
+    follow "${d}results/${d}id.err" "${d}err_pos" err
+    err_pos=${d}next_pos
     code=${d}(cat "${d}results/${d}id.code" 2>/dev/null)
     case "${d}code" in ''|*[!0-9]*) code=1 ;; esac
-    rm -f "${d}results/${d}id.out" "${d}results/${d}id.err" "${d}results/${d}id.code" "${d}results/${d}id.done"
+    rm -f "${d}out" "${d}results/${d}id.err" "${d}results/${d}id.code" "${d}results/${d}id.done"
     exit "${d}code"
   fi
   if [ -f "${d}spool/unavailable" ]; then
     cat "${d}spool/unavailable" >&2
-    rm -f "${d}req"
+    rm -f "${d}req" "${d}requests/${d}id.run" "${d}out" "${d}results/${d}id.err" "${d}results/${d}id.code" "${d}results/${d}id.done"
     exit 1
   fi
+  follow "${d}out" "${d}out_pos" out
+  out_pos=${d}next_pos
+  follow "${d}results/${d}id.err" "${d}err_pos" err
+  err_pos=${d}next_pos
   now=${d}(date +%s)
   watch=${d}(cat "${d}spool/watch.alive" 2>/dev/null)
   case "${d}watch" in ''|*[!0-9]*) watch=0 ;; esac
   if [ ! -f "${d}spool/watch.alive" ] || [ ${d}((now - watch)) -gt $HEARTBEAT_STALE_SECONDS ]; then
     echo "ocsu: root bridge stopped" >&2
-    rm -f "${d}req"
+    rm -f "${d}req" "${d}requests/${d}id.run" "${d}out" "${d}results/${d}id.err" "${d}results/${d}id.code" "${d}results/${d}id.done"
     exit 1
   fi
   if [ -f "${d}spool/helper.alive" ]; then
@@ -347,7 +379,7 @@ while :; do
       stale=${d}((stale + 1))
       if [ "${d}stale" -ge 3 ]; then
         echo "ocsu: root helper stopped" >&2
-        rm -f "${d}req"
+        rm -f "${d}req" "${d}requests/${d}id.run" "${d}out" "${d}results/${d}id.err" "${d}results/${d}id.code" "${d}results/${d}id.done"
         exit 1
       fi
     else
@@ -368,11 +400,14 @@ done
         ): String {
             val d = "$"
             val idleTicks = (IDLE_SECONDS * 5).toString()
-            return """
+            return ("""
 #!/system/bin/sh
-spool=${shQuote(spool)}
-app_pid=${shQuote(appPid.toString())}
-shell=${shQuote(shell)}
+# The root helper: runs every request in the spool as uid 0 and streams its result back.
+# Started by the app's watcher through KernelSU `su`. Every request runs in its own child, so one
+# slow ocsu never blocks another; the heartbeat and the stop marker belong to this helper.
+spool=__SPOOL__
+app_pid=__APP_PID__
+shell=__SHELL__
 PATH=/system/bin:/system/xbin:/vendor/bin:/product/bin:${d}PATH
 HOME=/data/local/tmp
 TMPDIR=/data/local/tmp
@@ -381,20 +416,49 @@ umask 022
 
 rm -f "${d}spool/unavailable" "${d}spool/stop"
 hb_pid=
-child=
-
-cleanup() {
+finish() {
   [ -n "${d}hb_pid" ] && kill "${d}hb_pid" 2>/dev/null
-  [ -n "${d}child" ] && kill "${d}child" 2>/dev/null
   rm -f "${d}spool/helper.alive"
 }
-trap cleanup 0
+trap finish 0
 trap 'exit 0' TERM INT HUP
 
 write_beat() {
   _now=${d}(date +%s)
   _tmp="${d}spool/helper.alive.tmp.${d}${d}"
   printf '%s\n' "${d}_now" > "${d}_tmp" 2>/dev/null && mv -f "${d}_tmp" "${d}spool/helper.alive" 2>/dev/null
+}
+
+# Runs one claimed request. The command writes straight to out/err so the client can stream it;
+# the code and done marker are written only after the command has exited.
+run_request() {
+  _work=${d}1
+  _name=${d}{_work##*/}
+  _id=${d}{_name%.run}
+  _out="${d}spool/results/${d}_id.out"
+  _err="${d}spool/results/${d}_id.err"
+  _code="${d}spool/results/${d}_id.code"
+  if kill -0 "${d}app_pid" 2>/dev/null && [ ! -f "${d}spool/stop" ]; then
+    "${d}shell" "${d}_work" > "${d}_out" 2> "${d}_err" &
+    _child=${d}!
+    while kill -0 "${d}_child" 2>/dev/null; do
+      if ! kill -0 "${d}app_pid" 2>/dev/null || [ -f "${d}spool/stop" ]; then
+        kill "${d}_child" 2>/dev/null
+        sleep 0.1
+        kill -9 "${d}_child" 2>/dev/null
+        rm -f "${d}_work" "${d}_out" "${d}_err" "${d}_code" "${d}spool/results/${d}_id.done"
+        return 0
+      fi
+      sleep 0.1
+    done
+    wait "${d}_child"
+    _status=${d}?
+    printf '%s\n' "${d}_status" > "${d}_code"
+    touch "${d}spool/results/${d}_id.done"
+  else
+    rm -f "${d}_work" "${d}_out" "${d}_err" "${d}_code" "${d}spool/results/${d}_id.done"
+  fi
+  rm -f "${d}_work"
 }
 
 write_beat
@@ -405,62 +469,50 @@ write_beat
   done
 ) &
 hb_pid=${d}!
+write_beat
 
 idle=0
 while kill -0 "${d}app_pid" 2>/dev/null && [ ! -f "${d}spool/stop" ]; do
   found=0
   for req in "${d}spool"/requests/*.req; do
     [ -f "${d}req" ] || continue
-    if ! kill -0 "${d}app_pid" 2>/dev/null || [ -f "${d}spool/stop" ]; then
-      break
-    fi
-    found=1
-    idle=0
     name=${d}{req##*/}
     id=${d}{name%.req}
-    out="${d}spool/results/${d}id.out"
-    err="${d}spool/results/${d}id.err"
-    code="${d}spool/results/${d}id.code"
-    "${d}shell" "${d}req" > "${d}out.tmp" 2> "${d}err.tmp" &
-    child=${d}!
-    canceled=0
-    while kill -0 "${d}child" 2>/dev/null; do
-      if ! kill -0 "${d}app_pid" 2>/dev/null || [ -f "${d}spool/stop" ]; then
-        kill "${d}child" 2>/dev/null
-        sleep 0.1
-        kill -9 "${d}child" 2>/dev/null
-        canceled=1
-        break
-      fi
-      sleep 0.1
-    done
-    if [ "${d}canceled" -eq 1 ]; then
-      wait "${d}child" 2>/dev/null
-      child=
-      rm -f "${d}out.tmp" "${d}err.tmp" "${d}code.tmp" "${d}req"
-      idle=0
-      break
-    fi
-    wait "${d}child"
-    status=${d}?
-    child=
-    printf '%s\n' "${d}status" > "${d}code.tmp"
-    mv -f "${d}out.tmp" "${d}out"
-    mv -f "${d}err.tmp" "${d}err"
-    mv -f "${d}code.tmp" "${d}code"
-    touch "${d}spool/results/${d}id.done"
-    rm -f "${d}req"
+    work="${d}spool/requests/${d}id.run"
+    # Claiming by rename keeps the next scan from launching the same request twice.
+    mv -f "${d}req" "${d}work" 2>/dev/null || continue
+    found=1
+    idle=0
+    run_request "${d}work" &
   done
   if [ "${d}found" -eq 0 ]; then
-    idle=${d}((idle + 1))
-    if [ "${d}idle" -ge $idleTicks ]; then
+    active=0
+    for work in "${d}spool"/requests/*.run; do
+      [ -f "${d}work" ] || continue
+      active=1
       break
+    done
+    if [ "${d}active" -eq 1 ]; then
+      idle=0
+    else
+      idle=${d}((idle + 1))
+      if [ "${d}idle" -ge __IDLE_TICKS__ ]; then
+        break
+      fi
     fi
     sleep 0.2
+  else
+    sleep 0.1
   fi
 done
+kill "${d}hb_pid" 2>/dev/null
+wait 2>/dev/null
 exit 0
-""".trimIndent() + "\n"
+""".trimIndent() + "\n")
+                .replace("__SPOOL__", shQuote(spool))
+                .replace("__APP_PID__", shQuote(appPid.toString()))
+                .replace("__SHELL__", shQuote(shell))
+                .replace("__IDLE_TICKS__", idleTicks)
         }
     }
 }

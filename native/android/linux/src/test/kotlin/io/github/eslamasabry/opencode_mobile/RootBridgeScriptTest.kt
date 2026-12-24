@@ -175,7 +175,7 @@ class RootBridgeScriptTest {
     }
 
     @Test
-    fun `a second request waits for the first and both finish`() {
+    fun `two requests sent close together both finish`() {
         val rootfs = temp.newFolder("rootfs")
         val privateDir = temp.newFolder("private")
         val spool = File(rootfs, "run/ocsu")
@@ -236,6 +236,92 @@ class RootBridgeScriptTest {
             assertEquals(1, waiting.exitValue())
             assertTrue(err.readText().isNotEmpty())
             assertTrue(!File(spool, "helper.alive").exists())
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
+    fun `output streams before the command finishes`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge = bridge(rootfs, privateDir, spool, fakeSu(privateDir))
+        bridge.prepare()
+        try {
+            val out = temp.newFile()
+            val process =
+                ProcessBuilder(
+                    "/bin/sh",
+                    File(rootfs, "usr/local/bin/ocsu").absolutePath,
+                    "sh",
+                    "-c",
+                    "echo first; sleep 3; echo second",
+                )
+                    .redirectOutput(out)
+                    .redirectError(temp.newFile())
+                    .start()
+            val deadline = System.currentTimeMillis() + 2000
+            var seen = false
+            while (System.currentTimeMillis() < deadline && !seen) {
+                seen = out.readText().contains("first")
+                if (!seen) Thread.sleep(50)
+            }
+            assertTrue("first line must arrive before the command ends", seen)
+            assertTrue("still running while it streams", process.isAlive)
+            assertTrue(process.waitFor(15, TimeUnit.SECONDS))
+            assertEquals(0, process.exitValue())
+            assertEquals("first\nsecond\n", out.readText())
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
+    fun `two requests run at the same time`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge = bridge(rootfs, privateDir, spool, fakeSu(privateDir))
+        bridge.prepare()
+        try {
+            val client = File(rootfs, "usr/local/bin/ocsu").absolutePath
+            val started1 = File(temp.root, "started1")
+            val started2 = File(temp.root, "started2")
+            val gate = File(temp.root, "gate")
+            val out1 = temp.newFile()
+            val out2 = temp.newFile()
+            fun commandFor(started: File): Array<String> {
+                val marker = RootBridge.shQuote(started.path)
+                val gatePath = RootBridge.shQuote(gate.path)
+                return arrayOf(
+                    "sh",
+                    "-c",
+                    "touch $marker; while [ ! -f $gatePath ]; do sleep 0.05; done; echo done",
+                )
+            }
+            val p1 =
+                ProcessBuilder("/bin/sh", client, *commandFor(started1))
+                    .redirectOutput(out1)
+                    .redirectError(temp.newFile())
+                    .start()
+            val p2 =
+                ProcessBuilder("/bin/sh", client, *commandFor(started2))
+                    .redirectOutput(out2)
+                    .redirectError(temp.newFile())
+                    .start()
+            val deadline = System.currentTimeMillis() + 5000
+            while ((!started1.isFile || !started2.isFile) && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+            }
+            assertTrue("both requests must start before either finishes", started1.isFile && started2.isFile)
+            gate.writeText("go\n")
+            assertTrue(p1.waitFor(10, TimeUnit.SECONDS))
+            assertTrue(p2.waitFor(10, TimeUnit.SECONDS))
+            assertEquals(0, p1.exitValue())
+            assertEquals(0, p2.exitValue())
+            assertEquals("done\n", out1.readText())
+            assertEquals("done\n", out2.readText())
         } finally {
             bridge.stop()
         }
