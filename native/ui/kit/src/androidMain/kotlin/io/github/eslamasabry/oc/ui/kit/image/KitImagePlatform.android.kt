@@ -43,4 +43,4 @@ internal actual fun encodeThumb(bitmap: ImageBitmap): ByteArray? {
 }
 
 internal actual fun imageMemoryBudgetBytes(): Long =
-    (Runtime.getRuntime().maxMemory() / 8).coerceIn(8L shl 20, 64L shl 20)
+    (Runtime.getRuntime().maxMemory() / 16).coerceIn(8L shl 20, 32L shl 20)

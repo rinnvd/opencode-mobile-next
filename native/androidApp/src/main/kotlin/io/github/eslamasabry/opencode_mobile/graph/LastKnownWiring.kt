@@ -283,7 +283,7 @@ class AppChatLastKnown(
         const val MAX_HELPER_ENTRIES: Int = CacheShelf.MAX_SHELF_ENTRIES
         const val ENVELOPE: Int = 256
         val TRANSCRIPTS =
-            CacheShelf("transcript", KeptTranscript.serializer(), maxBytes = 512 * 1024, maxEntries = DEFAULT_ENTRIES)
+            CacheShelf("transcript", KeptTranscript.serializer(), maxBytes = 256 * 1024, maxEntries = DEFAULT_ENTRIES)
 
         internal fun helperMaxEntries(conversationCount: Int): Int =
             maxOf(DEFAULT_ENTRIES, conversationCount + HELPER_HEADROOM).coerceAtMost(MAX_HELPER_ENTRIES)
@@ -342,8 +342,8 @@ class HomeTranscriptWarmer(
     }
 
     internal companion object {
-        // 10 * 512 KiB maxBytes = 5 MiB < FileLastKnown.DEFAULT_MEMORY_BUDGET (6 MiB): never evicts itself on budget.
-        const val WARM_TOP_HOME_ROWS: Int = 10
+        // 8 * 256 KiB maxBytes = 2 MiB < FileLastKnown.DEFAULT_MEMORY_BUDGET (4 MiB): never evicts itself on budget.
+        const val WARM_TOP_HOME_ROWS: Int = 8
 
         internal fun topHomeRefs(
             feed: ChatFeedSnapshot,

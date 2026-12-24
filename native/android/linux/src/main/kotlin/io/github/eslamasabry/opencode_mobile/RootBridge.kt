@@ -1,6 +1,7 @@
 package io.github.eslamasabry.opencode_mobile
 
 import java.io.File
+import java.io.IOException
 
 /**
  * Gives programs in the built-in Ubuntu real root on the Android host through `ocsu`.
@@ -155,7 +156,7 @@ internal class RootBridge(
         if (unavailable.isFile) return
         val temporary = File(spool, "unavailable.tmp")
         try {
-            temporary.writeText("ocsu: root access was not granted or stopped\n")
+            temporary.writeText(UNAVAILABLE_MESSAGE)
             temporary.setReadable(true, false)
             if (!temporary.renameTo(unavailable)) {
                 temporary.delete()
@@ -208,9 +209,15 @@ internal class RootBridge(
                                 helper = process
                                 launchedFor = pending.toSet()
                                 failed = emptySet()
-                            } catch (_: Exception) {
+                            } catch (error: Exception) {
                                 failed = failed + pending
                                 launchedFor = emptySet()
+                                try {
+                                    helperLog.appendText(
+                                        "ocsu: could not start su: ${error.message ?: error::class.simpleName}\n"
+                                    )
+                                } catch (_: Exception) {
+                                }
                                 writeUnavailable()
                             }
                         } else {
@@ -231,6 +238,16 @@ internal class RootBridge(
         const val GUEST_SPOOL = "/run/ocsu"
         const val HEARTBEAT_STALE_SECONDS = 5L
         const val IDLE_SECONDS = 600
+
+        /**
+         * KernelSU's sucompat binds the exact absolute /system/bin/su, so try it first. The other
+         * paths are only used when starting that one throws IOException (never to probe access:
+         * KernelSU hides the binary while the app is not allowed).
+         */
+        val SU_CANDIDATES: List<String> = listOf("/system/bin/su", "/system/xbin/su", "su")
+
+        const val UNAVAILABLE_MESSAGE =
+            "ocsu: root access was not granted or stopped. Open KernelSU (or Magisk) Superuser, enable this app, then run ocsu again.\n"
 
         fun shQuote(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"
 
@@ -518,7 +535,27 @@ exit 0
 }
 
 private fun defaultStartSu(command: String, log: File): Process =
-    ProcessBuilder("su", "-c", command)
-        .redirectErrorStream(true)
-        .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
-        .start()
+    startSuWithFallback(command, log)
+
+/**
+ * Starts `su -c command`, trying [candidates] in order and moving on only on IOException. A su
+ * that starts but is denied exits on its own and is handled by the watcher's failed-request path.
+ */
+internal fun startSuWithFallback(
+    command: String,
+    log: File,
+    candidates: List<String> = RootBridge.SU_CANDIDATES,
+): Process {
+    var failure: IOException? = null
+    for (candidate in candidates) {
+        try {
+            return ProcessBuilder(candidate, "-c", command)
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
+                .start()
+        } catch (error: IOException) {
+            failure = error
+        }
+    }
+    throw failure ?: IOException("no su candidate configured")
+}

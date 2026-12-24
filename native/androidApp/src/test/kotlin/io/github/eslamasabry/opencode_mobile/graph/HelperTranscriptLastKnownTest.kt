@@ -267,7 +267,7 @@ class HelperTranscriptLastKnownTest {
 
         // Top rows are now a synchronous memory peek; rows outside the top window were not read yet.
         assertNotNull(fresh.peek(newest), "top Home row is warm in memory")
-        assertNotNull(fresh.peek(ConversationRef(helperId, SessionId("ag-6"))), "10th Home row is warm in memory")
+        assertNotNull(fresh.peek(ConversationRef(helperId, SessionId("ag-8"))), "last warmed Home row is in memory")
         assertNull(fresh.peek(oldest), "older row beyond top window stays unread until opened")
     }
 

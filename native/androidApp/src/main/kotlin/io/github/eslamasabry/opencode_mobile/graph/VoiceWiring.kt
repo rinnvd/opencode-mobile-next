@@ -22,6 +22,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.github.eslamasabry.oc.android.media.speech.SherpaOnnx
 import io.github.eslamasabry.oc.android.voice.AndroidVoiceComponents
 import io.github.eslamasabry.oc.core.common.AppCoroutineScope
 import io.github.eslamasabry.oc.core.common.AppDispatchers
@@ -53,6 +54,7 @@ import io.github.eslamasabry.oc.feature.voice.presentation.asDictation
 import io.github.eslamasabry.oc.feature.voice.presentation.asReader
 import io.github.eslamasabry.oc.feature.voice.presentation.asMicSetup
 import io.github.eslamasabry.oc.feature.voice.presentation.asVoiceModels
+import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.time.Clock
@@ -111,8 +113,9 @@ class AndroidVoiceHub(
         build().also { built = it }
     }
 
-    private fun build(): Outcome<VoiceParts> {
-        val offline = OfflineSpeechEngine.available
+    private suspend fun build(): Outcome<VoiceParts> {
+        // The JNI library loads off main and only when voice is actually used, never at startup.
+        val offline = withContext(dispatchers.io) { OfflineSpeechEngine.available }
         val prefs =
             OfflineEngineAwarePrefs(
                 KeyValueVoicePrefs(stores.prefs, stores.lanes.app),
@@ -229,7 +232,9 @@ class AndroidVoiceHub(
 @SingleIn(AppScope::class)
 @Inject
 class AndroidVoiceSettings(application: Application) : VoiceSettings {
-    private val offline = OfflineSpeechEngine.available
+    // A file check, not System.loadLibrary: constructing Settings must not map the JNI/onnxruntime
+    // libraries into the app process. The library itself loads lazily when voice is used.
+    private val offline = offlineEnginePackaged(application)
     val offered: Boolean =
         application.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) &&
             (offline || onDeviceRecognizer(application))
@@ -247,6 +252,12 @@ class AndroidVoiceSettings(application: Application) : VoiceSettings {
 
     override suspend fun setReadAloud(on: Boolean): Outcome<Unit> =
         Unit.ok() // no switch: readAloudSupported is false
+}
+
+/** The offline speech libraries are packaged and extracted on this install, without loading them. */
+private fun offlineEnginePackaged(app: Application): Boolean {
+    val dir = app.applicationInfo.nativeLibraryDir ?: return false
+    return SherpaOnnx.LIBRARIES.all { File(dir, it).isFile }
 }
 
 /** An on-device recognizer exists (API 31+): the only one dictation may use (plan 10 §17 S1). */

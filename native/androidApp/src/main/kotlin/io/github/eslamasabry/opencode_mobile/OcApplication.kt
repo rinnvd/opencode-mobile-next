@@ -116,6 +116,8 @@ class OcApplication : Application(), GraphOwner {
     private fun startDeferred() {
         Thread(
                 {
+                    // Background priority: this work must not compete with the first frame/draw.
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
                     step("telemetryContinuity") {
                         (appGraph as ContinuityAccessors).telemetryContinuity.start() // s23-continuity: Flutter 2.1.5 answers, crash offer
                     }
@@ -133,6 +135,16 @@ class OcApplication : Application(), GraphOwner {
                     }
                     step("builtinRuntime") {
                         appGraph.builtinRuntime // P12-FIX-LINUX-VOICE: the built-in Linux follows the activity; phone server comes back
+                    }
+                    step("nativeAppExitRecovery") { (appGraph as NativeExitAccessors).nativeAppExitRecovery.start() }
+                    step("linuxStartup") {
+                        (appGraph as LinuxAccessors).linuxStartup.start() // P12-FIX: finish an interrupted Reset Linux (B-LINUX-093)
+                    }
+                    // Maintenance, updaters and disk warming wait until the first frame has settled.
+                    try {
+                        Thread.sleep(MAINTENANCE_DELAY_MS)
+                    } catch (_: InterruptedException) {
+                        return@Thread
                     }
                     step("phoneOpenCodeAutoUpdate") {
                         (appGraph as io.github.eslamasabry.opencode_mobile.graph.PhoneOpenCodeAutoUpdateAccessors)
@@ -153,10 +165,6 @@ class OcApplication : Application(), GraphOwner {
                     step("agentWidgets") {
                         (appGraph as io.github.eslamasabry.opencode_mobile.graph.AgentWidgetAccessors).agentWidgets.start()
                     }
-                    step("nativeAppExitRecovery") { (appGraph as NativeExitAccessors).nativeAppExitRecovery.start() }
-                    step("linuxStartup") {
-                        (appGraph as LinuxAccessors).linuxStartup.start() // P12-FIX: finish an interrupted Reset Linux (B-LINUX-093)
-                    }
                     step("firstLaunchHooks") {
                         (appGraph as io.github.eslamasabry.opencode_mobile.graph.FirstLaunchAccessors)
                             .firstLaunchHooks
@@ -171,6 +179,11 @@ class OcApplication : Application(), GraphOwner {
                 "oc-startup",
             )
             .start()
+    }
+
+    private companion object {
+        /** Leaves the first frame and its cache-first reads ahead of update checks and disk warming. */
+        const val MAINTENANCE_DELAY_MS = 1_200L
     }
 
     /** Start-up timings go through the app's one logger (rule K5): steps before it is installed wait in its buffer. */

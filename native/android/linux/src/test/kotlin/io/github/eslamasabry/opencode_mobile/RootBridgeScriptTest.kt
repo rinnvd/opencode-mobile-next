@@ -1,6 +1,7 @@
 package io.github.eslamasabry.opencode_mobile
 
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -171,6 +172,60 @@ class RootBridgeScriptTest {
             assertTrue(result.err, result.err.contains("root access"))
         } finally {
             bridge.stop()
+        }
+    }
+
+    @Test
+    fun `a missing su writes an actionable KernelSU message and the waiting client exits one`() {
+        val rootfs = temp.newFolder("rootfs")
+        val privateDir = temp.newFolder("private")
+        val spool = File(rootfs, "run/ocsu")
+        val bridge =
+            bridge(rootfs, privateDir, spool) { _, _ ->
+                throw IOException("no /system/bin/su")
+            }
+        bridge.prepare()
+        try {
+            val result = run("/bin/sh", File(rootfs, "usr/local/bin/ocsu").absolutePath, "id")
+            assertEquals(1, result.code)
+            assertTrue(result.err, result.err.contains("root access"))
+            assertTrue(result.err, result.err.contains("KernelSU"))
+            assertTrue(result.err, result.err.contains("Superuser"))
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
+    fun `su start falls back only when a candidate throws IOException`() {
+        val log = temp.newFile()
+        val process =
+            startSuWithFallback(
+                "echo fallback-ok",
+                log,
+                listOf(File(temp.root, "missing-su").absolutePath, "/bin/sh"),
+            )
+        try {
+            assertTrue(process.waitFor(5, TimeUnit.SECONDS))
+            assertEquals(0, process.exitValue())
+            assertTrue(log.readText(), log.readText().contains("fallback-ok"))
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+
+    @Test
+    fun `su start throws when every candidate is missing`() {
+        val log = temp.newFile()
+        try {
+            startSuWithFallback(
+                "true",
+                log,
+                listOf(File(temp.root, "missing-a").absolutePath, File(temp.root, "missing-b").absolutePath),
+            )
+            fail("expected IOException")
+        } catch (_: IOException) {
+            // Expected: the watcher turns this into the KernelSU permission message.
         }
     }
 

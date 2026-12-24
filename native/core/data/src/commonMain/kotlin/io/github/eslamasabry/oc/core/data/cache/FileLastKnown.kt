@@ -288,7 +288,7 @@ public class FileLastKnown(
 
     public companion object {
         /** Decoded values held for first frames: a list per profile and a handful of recent transcripts. */
-        public const val DEFAULT_MEMORY_BUDGET: Long = 6L shl 20
+        public const val DEFAULT_MEMORY_BUDGET: Long = 4L shl 20
         private const val VERSION = 1
         private const val HASH_CHARS = 32
         private const val SINGLE_ITEM = "_"

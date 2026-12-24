@@ -14,10 +14,10 @@ class KitImageTrimTest {
     @Test
     fun `the picture cache shrinks with the pressure level and is emptied when critical or in the background`() {
         assertNull(imageKeepFraction(0))
-        assertEquals(0.5f, imageKeepFraction(TRIM_MEMORY_RUNNING_MODERATE))
-        assertEquals(0.25f, imageKeepFraction(TRIM_MEMORY_RUNNING_LOW))
+        assertEquals(0.25f, imageKeepFraction(TRIM_MEMORY_RUNNING_MODERATE))
+        assertEquals(0.125f, imageKeepFraction(TRIM_MEMORY_RUNNING_LOW))
         assertEquals(0f, imageKeepFraction(TRIM_MEMORY_RUNNING_CRITICAL))
-        assertEquals(0.25f, imageKeepFraction(TRIM_MEMORY_UI_HIDDEN))
+        assertEquals(0f, imageKeepFraction(TRIM_MEMORY_UI_HIDDEN))
         assertEquals(0f, imageKeepFraction(TRIM_MEMORY_BACKGROUND))
         assertEquals(0f, imageKeepFraction(TRIM_MEMORY_COMPLETE))
     }

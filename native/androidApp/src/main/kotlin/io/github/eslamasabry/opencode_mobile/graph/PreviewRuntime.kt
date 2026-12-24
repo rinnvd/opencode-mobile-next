@@ -975,11 +975,14 @@ class PreviewRuntime(
                 listing.value.statuses[session].let { it == SessionStatus.Busy || it == SessionStatus.Retry }
             if (status == SessionStatus.Busy || status == SessionStatus.Retry) recentlyEnded[id]?.remove(session)
             else if (wasBusy && status == SessionStatus.Idle)
-                recentlyEnded.getOrPut(id) { mutableMapOf() }[session] = clock.now().toEpochMilliseconds()
+                recentlyEnded.getOrPut(id) { mutableMapOf() }
+                    .putBounded(session, clock.now().toEpochMilliseconds(), MAX_RECENT_ENDED_PER_PROFILE)
             val next = (runRevision[id] ?: 0) + 1
             runRevision[id] = next
-            runSignals.getOrPut(id) { mutableMapOf() }[session] = next
-            if (failed == true) failedRuns.getOrPut(id) { mutableSetOf() }.add(session)
+            runSignals.getOrPut(id) { mutableMapOf() }
+                .putBounded(session, next, MAX_SESSION_SIGNALS_PER_PROFILE)
+            if (failed == true) failedRuns.getOrPut(id) { mutableSetOf() }
+                .addBounded(session, MAX_FAILED_RUNS_PER_PROFILE)
             if (failed == false) failedRuns[id]?.remove(session)
             listing.value =
                 listing.value.copy(
@@ -1002,7 +1005,7 @@ class PreviewRuntime(
             requestRevision[id] = (requestRevision[id] ?: 0) + 1
             val pending = requests.getOrPut(id) { mutableMapOf() }
             if (session == null) pending.remove(kind to request)
-            else pending[kind to request] = session
+            else pending.putBounded(kind to request, session, MAX_PENDING_REQUESTS_PER_PROFILE)
             listing.value = listing.value.copy(needsYou = pending.values.toSet())
         }
         val sessionEvent =
@@ -1013,7 +1016,8 @@ class PreviewRuntime(
                 else -> null
             }
         sessionEvent?.let {
-            sessionSignals.getOrPut(id) { mutableMapOf() }[it] = (refreshRevision[id] ?: 0) + 1
+            sessionSignals.getOrPut(id) { mutableMapOf() }
+                .putBounded(it, (refreshRevision[id] ?: 0) + 1, MAX_SESSION_SIGNALS_PER_PROFILE)
         }
         when (event) {
             is GatewayEvent.RunStarted -> status(event.sessionId, SessionStatus.Busy, false)
@@ -1270,7 +1274,9 @@ class PreviewRuntime(
                     fun replace(kind: String, entries: List<Pair<String, SessionId>>?) {
                         if (entries == null) return // Unknown retains the last known asks.
                         pending.keys.removeAll { it.first == kind }
-                        entries.forEach { (request, session) -> pending[kind to request] = session }
+                        entries.forEach { (request, session) ->
+                            pending.putBounded(kind to request, session, MAX_PENDING_REQUESTS_PER_PROFILE)
+                        }
                     }
                     replace(
                         "permission",
@@ -1751,6 +1757,23 @@ anySourceLoaded = true
         }
         return result
     }
+}
+
+private const val MAX_FAILED_RUNS_PER_PROFILE = 128
+private const val MAX_RECENT_ENDED_PER_PROFILE = 128
+private const val MAX_SESSION_SIGNALS_PER_PROFILE = 512
+private const val MAX_PENDING_REQUESTS_PER_PROFILE = 512
+
+private fun <K, V> MutableMap<K, V>.putBounded(key: K, value: V, limit: Int) {
+    remove(key)
+    this[key] = value
+    while (size > limit) remove(keys.first())
+}
+
+private fun <T> MutableSet<T>.addBounded(value: T, limit: Int) {
+    remove(value)
+    add(value)
+    while (size > limit) remove(first())
 }
 
 @ContributesBinding(AppScope::class, replaces = [QuietConversationsFeed::class])
