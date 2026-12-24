@@ -50,6 +50,8 @@ except where stated.
 
 ## Bundled components
 
+The app bundles no font files. Interface text and code use the device's own system sans and monospace fonts.
+
 ### Phone project engine
 
 The ARM64 phone engine, confinement launcher and isolated boundary probe are
@@ -66,10 +68,11 @@ reads the exact local Cargo package sources; these are separate from the library
 
 ### Phosphor icon artwork
 
-The regular, duotone and fill icon fonts are copied unchanged from the official
-`phosphor_flutter` 2.1.0 archive, licensed under MIT, Copyright (c) 2020-2021
-Phosphor Icons. The licence is kept in `native/third_party/phosphor`, with the
-archive and file hashes. The package itself is not a dependency.
+The regular, duotone and fill icon glyphs are drawn from vector paths generated
+from the official `phosphor_flutter` 2.1.0 archive, licensed under MIT,
+Copyright (c) 2020-2021 Phosphor Icons. No Phosphor font files are bundled. The
+licence is kept in `native/third_party/phosphor`, with the archive hash. The
+package itself is not a dependency.
 
 ### Agent and provider marks
 
@@ -131,18 +134,6 @@ termux-app repository as a whole is GPLv3; its `LICENSE.md` names
 other Termux code (the app, its extra-keys view, `termux-shared`) is used:
 the key bar and the screen are this app's own. The upstream library ships
 no NOTICE file of its own.
-
-### Geist and Geist Mono
-
-- Component: Geist and Geist Mono variable font files bundled in the app's resources
-- Version: v1.7.2, the `variable/` TTFs of the official release archive
-  https://github.com/vercel/geist-font/releases/download/v1.7.2/geist-font-v1.7.2.zip
-- Project: https://github.com/vercel/geist-font
-- Copyright: 2024 The Geist Project Authors
-- License: SIL Open Font License 1.1; the full text is under All licences
-
-Geist renders every word of the interface; Geist Mono renders code,
-terminal output, commands, paths and other monospace content.
 
 ### OpenAI Whisper and converted ONNX model files
 

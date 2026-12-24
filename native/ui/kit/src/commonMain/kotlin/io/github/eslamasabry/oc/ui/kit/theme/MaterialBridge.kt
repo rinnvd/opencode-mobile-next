@@ -47,8 +47,8 @@ internal object MaterialBridge {
     }
 
     /**
-     * Material's type roles on the kit's Geist scale, so a part that still reads `MaterialTheme.typography` (the
-     * Markdown renderer, the transcript's quiet lines) draws in Geist at the kit sizes rather than Roboto.
+     * Material's type roles on the kit's system-font scale, so a part that still reads `MaterialTheme.typography`
+     * (the Markdown renderer, the transcript's quiet lines) draws in the system family at the kit sizes.
      */
     fun typography(k: KitTypography): Typography {
         val body = k.style(TypeRole.Body)

@@ -1,26 +1,6 @@
 package io.github.eslamasabry.oc.ui.kit.icon
 
 import androidx.compose.foundation.Image
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.TextStyle
-import org.jetbrains.compose.resources.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
-import io.github.eslamasabry.oc.ui.kit.res.Res
-import io.github.eslamasabry.oc.ui.kit.res.phosphor_duotone
-import io.github.eslamasabry.oc.ui.kit.res.phosphor_fill
-import io.github.eslamasabry.oc.ui.kit.res.phosphor_regular
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,22 +9,21 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.ui.design.color.StatusGlyph
 import io.github.eslamasabry.oc.ui.design.color.StatusTone
 import io.github.eslamasabry.oc.ui.design.generated.FlutterKitTokens
-import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.ui.design.type.TextTone
+import io.github.eslamasabry.oc.ui.kit.foundation.KitLayoutMarks
 import io.github.eslamasabry.oc.ui.kit.foundation.kitTextScale
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitColors
-import io.github.eslamasabry.oc.ui.kit.theme.LocalKitSignals
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTokens
+import kotlin.math.roundToInt
 
 /**
  * The designed sizes (Dart `KitIconSize`, VL §7): 20 inline and in rows, 22 for a card mark, 24 for controls, and 16
@@ -66,7 +45,7 @@ public enum class KitIconSize(public val dp: Int) {
  * The one way a screen draws a glyph (Dart `KitIcon`): a [KitIcons] glyph at a designed size, in a text tone, so an
  * icon always matches the words beside it. Decorative unless [label] is given. It keeps its size under the person's
  * text size unless [growsWithText] (then it grows up to [io.github.eslamasabry.oc.ui.design.tokens.Tokens.maxIconScale]
- * and lands on whole pixels).
+ * and lands on whole pixels). Glyphs are drawn from their vector paths; the app bundles no icon fonts.
  *
  * States: none (a disabled icon is the host passing [TextTone.Tertiary])
  * Motion: none
@@ -84,36 +63,6 @@ public fun KitIcon(
     KitGlyphBox(icon, LocalKitColors.current.tone(tone), size, modifier, label, growsWithText)
 }
 
-@Immutable
-internal class KitIconFamilies(
-    val regular: FontFamily,
-    val duotone: FontFamily,
-    val fill: FontFamily,
-) {
-    fun of(family: PhosphorFamily): FontFamily =
-        when (family) {
-            PhosphorFamily.Regular -> regular
-            PhosphorFamily.Duotone -> duotone
-            PhosphorFamily.Fill -> fill
-        }
-}
-
-internal val LocalKitIconFamilies: ProvidableCompositionLocal<KitIconFamilies?> = staticCompositionLocalOf { null }
-
-@Composable
-internal fun rememberKitIconFamilies(): KitIconFamilies {
-    val regular = Font(Res.font.phosphor_regular)
-    val duotone = Font(Res.font.phosphor_duotone)
-    val fill = Font(Res.font.phosphor_fill)
-    return remember(regular, duotone, fill) {
-        KitIconFamilies(
-            regular = FontFamily(regular),
-            duotone = FontFamily(duotone),
-            fill = FontFamily(fill),
-        )
-    }
-}
-
 @Composable
 private fun KitGlyphBox(
     icon: ImageVector,
@@ -128,45 +77,18 @@ private fun KitGlyphBox(
     val dimension =
         if (!growsWithText) logical
         else (logical * minOf(kitTextScale(), LocalKitTokens.current.maxIconScale) * density).roundToInt() / density
-    val glyph = glyphTable[icon.name]
-    if (glyph == null) {
-        Image(
-            imageVector = icon,
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(color),
-            modifier = modifier.size(dimension.dp).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-        )
-        return
-    }
-    val families = LocalKitIconFamilies.current ?: rememberKitIconFamilies()
-    val fontFamily = families.of(glyph.family)
-    // Flutter's Icon is a one-glyph Text, font size = the box, line height 1, leading split evenly, centred.
-    val fontSize = with(LocalDensity.current) { dimension.dp.toSp() }
-    val style =
-        TextStyle(
-            fontSize = fontSize,
-            lineHeight = fontSize,
-            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-            textAlign = TextAlign.Center,
-            color = color,
-        )
-    val highContrast = LocalKitSignals.current.highContrast // F: lib/ui/kit/kit_icon.dart:218
-    val duotoneBackground = duotoneBackgrounds[glyph.codePoint].takeIf { glyph.family == PhosphorFamily.Duotone }
-    val mirrored = icon.autoMirror && LocalLayoutDirection.current == LayoutDirection.Rtl // NV: Flutter Icon mirrors matchTextDirection glyphs under RTL
-    Box(
-        modifier.size(dimension.dp).then(if (mirrored) Modifier.graphicsLayer { scaleX = -1f } else Modifier).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (duotoneBackground != null && !highContrast) {
-            BasicText(
-                duotoneBackground.toChar().toString(),
-                Modifier.alpha(FlutterKitTokens.DUOTONE_WASH),
-                style.copy(fontFamily = fontFamily),
-                softWrap = false,
-            )
-        }
-        BasicText(glyph.codePoint.toChar().toString(), style = style.copy(fontFamily = fontFamily), softWrap = false)
-    }
+    Image(
+        imageVector = icon,
+        contentDescription = label,
+        colorFilter = ColorFilter.tint(color),
+        modifier =
+            modifier
+                .size(dimension.dp)
+                .semantics {
+                    this[KitLayoutMarks.GlyphSize] = dimension
+                    this[KitLayoutMarks.GlyphName] = icon.name
+                },
+    )
 }
 
 /**
@@ -228,8 +150,8 @@ public fun KitBrandMark(
     val dimension = if (size == KitBrandMarkSize.Tile) tokens.iconTile else FlutterKitTokens.MARK_SIZE
     Image(
         imageVector = brandMark,
-        contentDescription = null,
+        contentDescription = label,
         colorFilter = ColorFilter.tint(LocalKitColors.current.accent),
-        modifier = modifier.size(dimension.dp).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        modifier = modifier.size(dimension.dp),
     )
 }

@@ -76,7 +76,7 @@ Read the batch, write `<batch>.out.json` = `{"key": "translation"}`; a plurals k
   would leave Portugal on English). Add `values-pt-rPT` only if a Portugal edition is ever translated.
 - **ru**: polite "вы" imperatives without the pronoun; "чат" for conversation (as the existing screens do), "Повторить",
   "Настройки"; cases and plurals correct (use the `few`/`many` forms).
-- **vi**: neutral Northern standard, "bạn" for you, no "ạ" particles; Geist (the kit font) covers Vietnamese stacked
+- **vi**: neutral Northern standard, "bạn" for you, no "ạ" particles; the system font stack covers Vietnamese stacked
   diacritics, checked glyph by glyph, so no fallback font is needed.
 - **id**: standard Indonesian, "Anda" sparingly (prefer an imperative with no pronoun), natural loanwords (server, file,
   aplikasi) over stiff coinages. Android calls the folder `values-in`, CMP `values-id`: the pipeline writes `values-id`

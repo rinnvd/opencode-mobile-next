@@ -6,5 +6,5 @@ public enum class TypeRole { LargeTitle, Title, Headline, Body, RowTitle, Second
 /** Text tones (LOOK-14: always opaque; disabled text uses Tertiary). */
 public enum class TextTone { Primary, Secondary, Tertiary, Accent, OnAccent, Attention, Success }
 
-/** Font family of a role: Geist (sans) or Geist Mono. */
+/** Font family of a role: system sans or system monospace. */
 public enum class TypeFamily { Sans, Mono }

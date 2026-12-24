@@ -290,8 +290,9 @@ private fun isList(n: SemanticsNode): Boolean =
     KitLayoutMarks.List in n.config || SemanticsProperties.CollectionInfo in n.config ||
         SemanticsProperties.VerticalScrollAxisRange in n.config
 
-/** A Private Use Area icon glyph (e.g. a Phosphor font char from KitIcon), not readable words. */
+/** A KitIcon vector (marked with [KitLayoutMarks.GlyphSize]) or a synthetic Private Use Area glyph, not readable words. */
 private fun isIconGlyph(node: SemanticsNode): Boolean {
+    if (node.config.getOrNull(KitLayoutMarks.GlyphSize) != null) return true
     val raw = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
     return raw.isNotEmpty() && raw.all { it in '\uE000'..'\uF8FF' }
 }

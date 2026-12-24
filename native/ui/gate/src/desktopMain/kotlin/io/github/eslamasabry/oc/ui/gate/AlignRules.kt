@@ -28,8 +28,8 @@ object AlignRules {
     /**
      * One semantics node. [box] is its laid-out box (not clipped), [shown] the part inside its ancestors and the
      * window (null when nothing of it shows). Text nodes carry their ink: [inkL]/[inkR] the first and last ink
-     * column over all lines, [line0] the first line's top and bottom. A glyph ([Kind.Glyph], one Phosphor code
-     * point) carries the size its kit part asked for in [glyph].
+     * column over all lines, [line0] the first line's top and bottom. A glyph ([Kind.Glyph], a KitIcon's drawn
+     * vector or a synthetic one-character mark) carries the size its kit part asked for in [glyph].
      */
     data class Node(
         val id: Int,

@@ -46,6 +46,15 @@ public object KitLayoutMarks {
     public val Floating: SemanticsPropertyKey<String> = SemanticsPropertyKey("KitFloating")
 
     /**
+     * Set on a KitIcon's drawn node: the glyph's asked-for size in dp. The alignment guard reads it as a glyph
+     * (P-101) instead of an icon-font character in the semantics tree.
+     */
+    public val GlyphSize: SemanticsPropertyKey<Float> = SemanticsPropertyKey("KitGlyphSize")
+
+    /** Set on a KitIcon's drawn node: the ImageVector's name, so a test can tell which mark was drawn. */
+    public val GlyphName: SemanticsPropertyKey<String> = SemanticsPropertyKey("KitGlyphName")
+
+    /**
      * Set on a row that scrolls sideways and shows that it does (an edge fade, a partial chip), with the cue's name.
      * On a compact window the guard reports a sideways scroller without it, and does not count a word cut at the
      * scroller's edge as lost under one that has it.

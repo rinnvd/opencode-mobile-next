@@ -20,6 +20,6 @@ writes an isolated Fontconfig file under each module's `build/golden-fonts/`;
 there are no system configuration includes or system font directories. The
 runtime font cache is also confined to that module build directory.
 
-English Geist and Geist Mono remain bundled Compose resources. Production
-Android typography continues to use the device's system Arabic font; this setup
-does not replace fonts in production or change non-Linux test environments.
+The app bundles no font files; production Android typography uses the device's
+system sans and monospace fonts. This fixture setup only stabilizes Linux golden
+captures and does not change production or non-Linux test environments.

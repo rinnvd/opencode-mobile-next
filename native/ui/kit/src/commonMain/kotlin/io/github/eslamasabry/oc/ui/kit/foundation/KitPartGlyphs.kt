@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.Dp
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcons
 
 /**
- * The marks the part-B controls use: the Phosphor glyphs of [KitIcons] (the Dart `AppIconography` set). Direction
+ * The marks the part-B controls use: the vector glyphs of [KitIcons] (the Dart `AppIconography` set). Direction
  * glyphs mirror themselves in RTL through the vector's auto-mirror, so [KitGlyph] never flips them.
  */
 internal object KitPartGlyphs {

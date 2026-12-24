@@ -35,7 +35,7 @@ class ChatFakePlatform : KitPlatform {
 }
 
 /**
- * Every kit-chat test draws inside the real [KitTheme] (Graphite roles, Geist type) plus the chat's [LocalKitRedactor].
+ * Every kit-chat test draws inside the real [KitTheme] (Graphite roles, system type) plus the chat's [LocalKitRedactor].
  * [platform] is the fake by default; the Robolectric goldens pass the Android one.
  */
 @Composable

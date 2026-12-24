@@ -17,8 +17,9 @@ import io.github.eslamasabry.oc.ui.kit.foundation.KitEdge
 import io.github.eslamasabry.oc.ui.kit.foundation.KitLayoutMarks
 
 /**
- * Reads the alignment model ([AlignRules.Node]) from an unmerged Compose semantics tree. A KitIcon is a one-glyph
- * text node in the Phosphor font (a code point in the private use area); its asked-for size is the glyph's font size.
+ * Reads the alignment model ([AlignRules.Node]) from an unmerged Compose semantics tree. A KitIcon is an image node
+ * carrying [KitLayoutMarks.GlyphSize], the size its part asked for. A one-character private-use-area text node still
+ * reads as a glyph for synthetic scenes and older captures; its asked-for size is the glyph's font size.
  */
 internal object AlignRead {
     private const val PUA_FIRST = 0xE000 // NV: Unicode private use area, where the Phosphor fonts put their glyphs
@@ -52,7 +53,8 @@ internal object AlignRead {
         val k = if (n.size.width > 0) kotlin.math.abs(far.x - at.x) / n.size.width else 1f
         val words = c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
         val isText = SemanticsProperties.Text in c && SemanticsProperties.EditableText !in c
-        val glyph = isText && words.length == 1 && words[0].code in PUA_FIRST..PUA_LAST
+        val glyphSize = c.getOrNull(KitLayoutMarks.GlyphSize)
+        val glyph = glyphSize != null || (isText && words.length == 1 && words[0].code in PUA_FIRST..PUA_LAST)
         val edge = c.getOrNull(KitLayoutMarks.Edge)
         val base = Node(
             id = n.id,
@@ -74,7 +76,11 @@ internal object AlignRead {
             contentEdge = KitLayoutMarks.ContentEdge in c,
         )
         val layout = if (isText) layoutOf(n) else null
-        return if (layout == null) base else withText(base, layout, d / k, glyph)
+        return when {
+            layout != null -> withText(base, layout, d / k, glyph)
+            glyphSize != null -> base.copy(glyph = glyphSize)
+            else -> base
+        }
     }
 
     private fun kindOf(isText: Boolean, glyph: Boolean): Kind = when {

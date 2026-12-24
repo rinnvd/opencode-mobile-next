@@ -15,10 +15,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P-101: KitIcon draws its font glyph at the size it is given. A host that squeezes it with `Modifier.size` (or
- * `requiredSize`, `width`, `height`) gets a glyph cropped on the end and bottom edges: the failed mark showed half a
- * circle, the stopped mark half a ring. The size goes through `size = KitIconSize.X`; this check holds every source
- * file under `ui/` and `feature/` to that.
+ * P-101: KitIcon draws its vector glyph at the size it is given. A host that squeezes it with `Modifier.size` (or
+ * `requiredSize`, `width`, `height`) gets a cropped or distorted glyph: the failed mark showed half a circle, the
+ * stopped mark half a ring. The size goes through `size = KitIconSize.X`; this check holds every source file under
+ * `ui/` and `feature/` to that.
  */
 @OptIn(ExperimentalTestApi::class)
 class KitIconSizeGuardTest {

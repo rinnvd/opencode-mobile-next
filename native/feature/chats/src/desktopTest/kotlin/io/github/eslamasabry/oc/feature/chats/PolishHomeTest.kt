@@ -63,6 +63,7 @@ import io.github.eslamasabry.oc.ui.design.style.Style
 import io.github.eslamasabry.oc.ui.gate.flicker.FlickerFailure
 import io.github.eslamasabry.oc.ui.gate.flicker.kitUiTest
 import io.github.eslamasabry.oc.ui.kit.KitTheme
+import io.github.eslamasabry.oc.ui.kit.foundation.KitLayoutMarks
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcon
 import io.github.eslamasabry.oc.ui.kit.icon.KitIconSize
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcons
@@ -507,6 +508,10 @@ class PolishHomeTest {
         (config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
             children.flatMap { it.textsDeep() }
 
+    private fun SemanticsNode.iconsDeep(): List<String> =
+        (config.getOrNull(KitLayoutMarks.GlyphName)?.let(::listOf) ?: emptyList()) +
+            children.flatMap { it.iconsDeep() }
+
     /** One glyph, drawn as a notice draws its mark. */
     @Composable
     private fun Glyph(icon: ImageVector) {
@@ -522,13 +527,13 @@ class PolishHomeTest {
         }
     }
 
-    /** The one letter the kit draws [icon] with (a glyph is a character of the icon font, so it can be read back). */
+    /** The icon name the kit draws [icon] with, read back from the drawn vector's semantics. */
     private fun glyphOf(icon: ImageVector): String {
         var out = ""
         kitUiTest(120, 120) {
             setContent { Glyph(icon) }
             waitForIdle()
-            out = onNodeWithTag("glyph", useUnmergedTree = true).fetchSemanticsNode().textsDeep().single()
+            out = onNodeWithTag("glyph", useUnmergedTree = true).fetchSemanticsNode().iconsDeep().single()
         }
         return out
     }
@@ -683,7 +688,7 @@ class PolishHomeTest {
         kitUiTest(360, 800) {
             showHome(laptopNotAnsweringState(), "en", dark)
             val notice = onNodeWithTag("kit-notice", useUnmergedTree = true).fetchSemanticsNode()
-            val drawn = notice.textsDeep()
+            val drawn = notice.iconsDeep()
             assertTrue(warning in drawn, "the notice's mark is the warning glyph: $drawn")
             assertTrue(info !in drawn, "the notice's mark is not the information glyph: $drawn")
             val again = onNodeWithText("Try again").fetchSemanticsNode().boundsInRoot

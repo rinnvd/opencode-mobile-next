@@ -36,8 +36,6 @@ import io.github.eslamasabry.oc.ui.design.tokens.Alphas
 import io.github.eslamasabry.oc.ui.design.tokens.Density
 import io.github.eslamasabry.oc.ui.design.tokens.Tokens
 import io.github.eslamasabry.oc.ui.kit.foundation.rememberAppTextDensity
-import io.github.eslamasabry.oc.ui.kit.icon.LocalKitIconFamilies
-import io.github.eslamasabry.oc.ui.kit.icon.rememberKitIconFamilies
 import io.github.eslamasabry.oc.ui.kit.motion.KitMotionState
 import io.github.eslamasabry.oc.ui.kit.platform.KitPlatform
 import io.github.eslamasabry.oc.ui.kit.platform.KitSystemSignals
@@ -69,7 +67,7 @@ import io.github.eslamasabry.oc.ui.kit.theme.toKitColors
 /**
  * The theme root (plan 06 §5.1). It resolves motion from the system signals, resolves the roles
  * (the pack — Material You from the platform's tones — then the Accent swatch as partner, then
- * Saver), builds colours, Geist typography and tokens, sets the layout direction from [localeTag],
+ * Saver), builds colours, system-font typography and tokens, sets the layout direction from [localeTag],
  * applies the root text density (in-app Text size × system, cap 2.5×), measures the window, sets
  * the system bars, and wraps the M3 parts the kit uses in the bridged `MaterialTheme`. Nothing else
  * in the app does any of this.
@@ -128,7 +126,6 @@ public fun KitTheme(
     val targetColors = remember(roles) { roles.toKitColors() }
     val arabic = isArabic(localeTag)
     val fonts = rememberKitFonts(arabic)
-    val iconFamilies = rememberKitIconFamilies()
     val typography = remember(fonts, arabic) { KitTypography(fonts, arabic) }
     // Saver makes the effective knobs none (Dart KitEffects.underSaver).
     val tokens = Tokens.of(styleState.knobs.density)
@@ -173,7 +170,6 @@ public fun KitTheme(
         io.github.eslamasabry.oc.ui.kit.live.LocalKitLiveShare provides live,
         LocalKitPlatform provides platform,
         LocalKitSignals provides signals,
-        LocalKitIconFamilies provides iconFamilies,
         LocalKitAppearance provides effectiveAppearance,
         // The person's Colours › Waiting marks choice, once for the whole app.
         io.github.eslamasabry.oc.ui.kit.wait.LocalKitWaitMode provides
