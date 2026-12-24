@@ -113,6 +113,9 @@ val releaseSigning: ReleaseSigning = run {
 val releaseDebugSigned: Boolean = providers.gradleProperty("ocReleaseDebugSigned").orNull == "true"
 val releaseRequested: Boolean = gradle.startParameter.taskNames.any { it.substringAfterLast(':').contains("Release") }
 val abiSplits: Boolean = providers.gradleProperty("ocAbiSplits").orNull?.let { it == "true" } ?: releaseRequested
+// One phone build: arm64 only, so the APK a phone installs carries no emulator libraries. Release keeps both 64-bit
+// ABIs. -PocSingleAbi (via the Native CI dispatch input) turns it on for any build type.
+val singleAbi: Boolean = !releaseRequested && providers.gradleProperty("ocSingleAbi").orNull == "true"
 
 when {
     releaseDebugSigned ->
@@ -246,6 +249,8 @@ android {
             keepDebugSymbols += "**/libaiteam_*.so"
             // The Kotlin API loads only libsherpa-onnx-jni.so + libonnxruntime.so (plan 10 §2.3).
             excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+            // A phone build ships one ABI (see singleAbi); release keeps arm64-v8a and x86_64.
+            if (singleAbi) excludes += listOf("**/libx86_64/**", "**/libx86/**", "**/libarmeabi-v7a/**")
         }
     }
     productFlavors {
@@ -490,6 +495,8 @@ dependencies {
 abstract class VerifyNativeLibraries : DefaultTask() {
     @get:InputFiles abstract val apkDir: DirectoryProperty
 
+    @get:Input abstract val singleAbiOnly: Property<Boolean>
+
     @TaskAction
     fun verify() {
         val required =
@@ -509,7 +516,10 @@ abstract class VerifyNativeLibraries : DefaultTask() {
         val problems = mutableListOf<String>()
         for (apk in apks) {
             // E01-S08: a per-ABI split carries only its own ABI; the universal APK (or an unsplit one) carries both.
-            val abis = listOf("arm64-v8a", "x86_64").filter { "-$it-" in apk.name }.ifEmpty { listOf("arm64-v8a", "x86_64") }
+            // A single-ABI build (singleAbi) carries arm64-v8a only.
+            val abis =
+                listOf("arm64-v8a", "x86_64").filter { "-$it-" in apk.name }
+                    .ifEmpty { if (singleAbiOnly.get()) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64") }
             ZipFile(apk).use { zip ->
                 if (zip.getEntry("assets/aiteam-engine-manifest.json") == null)
                     problems += "${apk.name}: assets/aiteam-engine-manifest.json missing"
@@ -655,6 +665,7 @@ androidComponents.onVariants { variant ->
             description =
                 "Fails when the APK lacks the built-in Linux or sherpa-onnx native libraries (P12-FIX-LINUX-VOICE)."
             apkDir.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+            singleAbiOnly.set(singleAbi)
         }
     tasks.matching { it.name == "assemble$name" }.configureEach { finalizedBy(verify) }
 }

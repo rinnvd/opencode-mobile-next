@@ -36,6 +36,10 @@ on:
         description: Build only the preview APK (signed with the preview key), skip compile and test shards
         type: boolean
         default: false
+      single_abi:
+        description: "Phone APK only: ship arm64-v8a and drop x86_64/emulator libraries (about 30 MB smaller). Never changes a release build"
+        type: boolean
+        default: false
       references:
         description: "Custom-tasks runs only: required = run the tests as a lane that fetches its pictures does (OC_REFERENCES=required), so a missing picture fails instead of skipping"
         type: string
@@ -520,8 +524,11 @@ jobs:
           cat > "$RUNNER_TEMP/no-lint-vital.init.gradle" <<'EOT'
           allprojects { tasks.configureEach { if (name.startsWith("lintVital")) enabled = false } }
           EOT
+          # single_abi: the phone APK ships arm64-v8a only (see androidApp/build.gradle.kts singleAbi).
+          extra=""
+          if [ "${{ inputs.single_abi }}" = "true" ]; then extra="-PocSingleAbi=true"; fi
           set -o pipefail
-          tool/ci/gradle_retry.sh "$RUNNER_TEMP/apk.log" :androidApp:assemblePreviewBenchmark :benchmark:assembleBenchmark -I "$RUNNER_TEMP/no-lint-vital.init.gradle" $GRADLE_FLAGS
+          tool/ci/gradle_retry.sh "$RUNNER_TEMP/apk.log" :androidApp:assemblePreviewBenchmark :benchmark:assembleBenchmark $extra -I "$RUNNER_TEMP/no-lint-vital.init.gradle" $GRADLE_FLAGS
       - name: Check the APK signer
         env:
           HAS_KEY: ${{ secrets.NATIVE_PREVIEW_KEYSTORE_B64 != '' }}
