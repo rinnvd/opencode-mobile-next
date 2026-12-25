@@ -17,6 +17,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -258,5 +264,41 @@ class ContextUsageTest {
         assertEquals(0L, empty.contextTokens)
         assertTrue(empty.breakdown.isEmpty())
         assertFalse(empty.estimated)
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Test
+    fun `B-CHAT-102 tool input length matches indented JSON without building the string`() {
+        val pretty = Json {
+            prettyPrint = true
+            prettyPrintIndent = "  "
+        }
+        val inputs =
+            listOf(
+                JsonObject(emptyMap()),
+                buildJsonObject { put("k", "1234567") },
+                buildJsonObject {
+                    put("nested", buildJsonObject { put("a", JsonPrimitive(1)); put("b", JsonPrimitive(true)) })
+                    put("emptyObject", buildJsonObject {})
+                    put("emptyArray", buildJsonArray {})
+                    put(
+                        "list",
+                        buildJsonArray {
+                            add(JsonPrimitive(1))
+                            add(JsonPrimitive("two"))
+                            add(buildJsonObject { put("x", JsonNull) })
+                        },
+                    )
+                    put("escapes", "a\"b\\c\nd\te\u0001f\u007fg\u2028h")
+                },
+            )
+        for (input in inputs) {
+            val rendered = pretty.encodeToString(JsonObject.serializer(), input)
+            assertEquals(rendered.length, contextToolInputChars(ToolStatus.Completed, input, null), rendered)
+            assertEquals(rendered.length, contextToolInputChars(ToolStatus.Running, input, "raw"), rendered)
+        }
+        val raw = "  {\"partial\": 1"
+        assertEquals(raw.length, contextToolInputChars(ToolStatus.Pending, JsonObject(emptyMap()), raw))
+        assertEquals(0, contextToolInputChars(ToolStatus.Pending, JsonObject(emptyMap()), null))
     }
 }

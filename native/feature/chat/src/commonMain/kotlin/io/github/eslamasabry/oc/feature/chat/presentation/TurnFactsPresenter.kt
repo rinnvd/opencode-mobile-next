@@ -6,7 +6,6 @@ import io.github.eslamasabry.oc.core.model.transcript.MessageWithParts
 import io.github.eslamasabry.oc.core.model.transcript.PartType
 import io.github.eslamasabry.oc.core.model.transcript.Role
 import io.github.eslamasabry.oc.core.model.transcript.Tokens
-import io.github.eslamasabry.oc.core.model.transcript.ToolStatus
 import io.github.eslamasabry.oc.engine.transcript.ledger.LedgerSnapshot
 import io.github.eslamasabry.oc.engine.transcript.ledger.LedgerTurn
 import io.github.eslamasabry.oc.engine.transcript.ledger.StepState
@@ -38,6 +37,7 @@ import io.github.eslamasabry.oc.engine.transcript.turnfacts.contextLevel
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.contextPercent
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.contextReading
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.contextSheetFacts
+import io.github.eslamasabry.oc.engine.transcript.turnfacts.contextToolInputChars
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.editedFileStats
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.isCompactionLineLive
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.retryBannerFacts
@@ -71,9 +71,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -1098,19 +1095,11 @@ private class ContextAcc(
                 counts.assistantChars += part.text.length
             } else if (part.type == PartType.Tool) {
                 val state = part.tool ?: continue
-                val inputText =
-                    if (state.status == ToolStatus.Pending) state.inputRaw ?: ""
-                    else CTX_PRETTY.encodeToString(JsonObject.serializer(), state.input)
-                counts.toolChars += inputText.length + (state.output?.length ?: 0)
+                counts.toolChars +=
+                    contextToolInputChars(state.status, state.input, state.inputRaw) + (state.output?.length ?: 0)
             }
         }
     }
-}
-
-@OptIn(ExperimentalSerializationApi::class)
-private val CTX_PRETTY: Json = Json {
-    prettyPrint = true
-    prettyPrintIndent = "  "
 }
 
 private const val CHARS_PER_TOKEN: Double = 4.0

@@ -10,8 +10,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToLong
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -203,15 +202,74 @@ public fun contextSheetFacts(messages: List<MessageWithParts>, window: Long?): C
     )
 }
 
-@OptIn(ExperimentalSerializationApi::class)
-private val CTX_PRETTY = Json {
-    prettyPrint = true
-    prettyPrintIndent = "  "
+/**
+ * Dart ToolState.inputJson: the raw streamed input while pending, else the structured input as indented JSON.
+ * Only its character count is needed (the context estimate), so measure it without allocating the formatted string.
+ */
+public fun contextToolInputChars(status: ToolStatus, input: JsonObject, raw: String?): Int =
+    if (status == ToolStatus.Pending) raw?.length ?: 0 else ctxPrettyJsonLength(input)
+
+/** Character length of the pretty-printed JSON (two-space indent), counted in place with no formatted copy. */
+private fun ctxPrettyJsonLength(root: JsonElement): Int = ctxJsonLength(root, depth = 0)
+
+private const val CTX_INDENT_WIDTH = 2
+
+private fun ctxJsonLength(element: JsonElement, depth: Int): Int =
+    when (element) {
+        is JsonObject ->
+            if (element.isEmpty()) 2
+            else {
+                val child = (depth + 1) * CTX_INDENT_WIDTH
+                var len = 1
+                var first = true
+                for ((key, value) in element) {
+                    len += if (first) {
+                        first = false
+                        1 + child
+                    } else {
+                        2 + child
+                    }
+                    len += ctxQuotedLength(key) + 2 + ctxJsonLength(value, depth + 1)
+                }
+                len + 1 + depth * CTX_INDENT_WIDTH + 1
+            }
+        is JsonArray ->
+            if (element.isEmpty()) 2
+            else {
+                val child = (depth + 1) * CTX_INDENT_WIDTH
+                var len = 1
+                var first = true
+                for (value in element) {
+                    len += if (first) {
+                        first = false
+                        1 + child
+                    } else {
+                        2 + child
+                    }
+                    len += ctxJsonLength(value, depth + 1)
+                }
+                len + 1 + depth * CTX_INDENT_WIDTH + 1
+            }
+        is JsonPrimitive -> if (element.isString) ctxQuotedLength(element.content) else element.content.length
+    }
+
+/** Character count of a JSON string literal, escaping exactly what kotlinx.serialization prints. */
+private fun ctxQuotedLength(value: String): Int {
+    var len = 2
+    for (c in value) {
+        val code = c.code
+        len +=
+            when {
+                code == '"'.code || code == '\\'.code || code == '\t'.code || code == '\b'.code ||
+                    code == '\n'.code || code == '\r'.code || code == '\u000C'.code -> 2
+                code < ' '.code -> CTX_UNICODE_ESCAPE_CHARS
+                else -> 1
+            }
+    }
+    return len
 }
 
-/** Dart ToolState.inputJson: the raw streamed input while pending, else the structured input as indented JSON. */
-private fun ctxInputText(status: ToolStatus, input: JsonObject, raw: String?): String =
-    if (status == ToolStatus.Pending) raw ?: "" else CTX_PRETTY.encodeToString(JsonObject.serializer(), input)
+private const val CTX_UNICODE_ESCAPE_CHARS = 6
 
 private fun ctxEstimateBreakdown(messages: List<MessageWithParts>, inputTokens: Long): List<ContextBreakdownSegment> {
     if (inputTokens <= 0) return emptyList()
@@ -231,7 +289,7 @@ private fun ctxEstimateBreakdown(messages: List<MessageWithParts>, inputTokens: 
                         assistantChars += part.text.length
                     } else if (part.type == PartType.Tool) {
                         val state = part.tool ?: continue
-                        toolChars += ctxInputText(state.status, state.input, state.inputRaw).length
+                        toolChars += contextToolInputChars(state.status, state.input, state.inputRaw)
                         toolChars += state.output?.length ?: 0
                     }
                 }
