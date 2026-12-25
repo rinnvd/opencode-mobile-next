@@ -1193,6 +1193,12 @@ class BuiltinLinux(private val context: Context) {
         } catch (error: Exception) {
             Log.w(TAG, "Git shared-folder setting not written: ${error.javaClass.simpleName}")
         }
+        // Phone-sized Rust builds: one job, no debug symbols, no incremental state.
+        try {
+            BuiltinCargoConfig.ensure(rootfs)
+        } catch (error: Exception) {
+            Log.w(TAG, "Cargo setting not written: ${error.javaClass.simpleName}")
+        }
         // B-488: best-effort sync of /etc/resolv.conf with the phone's active network DNS.
         try {
             BuiltinDnsConfig.sync(context, rootfs)
