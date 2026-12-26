@@ -76,7 +76,7 @@ class E20S14ToolRowsTest {
                             "c",
                             KitToolKind.Write,
                             "Write",
-                            stepRowSubject(ToolKind.Write, StepState.Pending, null, pendingOut.input, pendingOut.rawInput),
+                            stepRowSubject(ToolKind.Write, StepState.Pending, null, pendingOut.input) { pendingOut.rawInput },
                             KitToolStatus.Pending,
                             null,
                             "Waiting",

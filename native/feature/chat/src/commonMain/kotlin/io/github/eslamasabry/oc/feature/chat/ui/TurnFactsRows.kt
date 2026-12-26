@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.engine.diagnostics.perf.debug.PerfDebug
+import io.github.eslamasabry.oc.core.model.transcript.ToolStatus
 import io.github.eslamasabry.oc.engine.transcript.ledger.StepState
 import io.github.eslamasabry.oc.engine.transcript.ledger.TurnStep
 import io.github.eslamasabry.oc.engine.transcript.ledger.TurnWork
@@ -26,12 +27,14 @@ import io.github.eslamasabry.oc.engine.transcript.turnfacts.ConnectorSearchOutco
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.ToolArtifact
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.ToolDetail
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.ToolKind
+import io.github.eslamasabry.oc.engine.transcript.turnfacts.ToolOutputView
 import io.github.eslamasabry.oc.core.common.text.Numbers
 import io.github.eslamasabry.oc.feature.chat.presentation.FactsClock
 import io.github.eslamasabry.oc.feature.chat.presentation.StepEntry
 import io.github.eslamasabry.oc.feature.chat.presentation.StepFamily
 import io.github.eslamasabry.oc.feature.chat.presentation.StepFold
 import io.github.eslamasabry.oc.feature.chat.presentation.StepListRules
+import io.github.eslamasabry.oc.feature.chat.presentation.StoppedSteps
 import io.github.eslamasabry.oc.feature.chat.presentation.TranscriptDetailUi
 import io.github.eslamasabry.oc.feature.chat.presentation.TurnResultUi
 import io.github.eslamasabry.oc.feature.chat.presentation.WorkEntryUi
@@ -59,6 +62,7 @@ import io.github.eslamasabry.oc.ui.kitchat.tool.KitToolRow
 import io.github.eslamasabry.oc.ui.kitchat.tool.KitToolStatus
 import io.github.eslamasabry.oc.ui.kitchat.tool.KitToolView
 import io.github.eslamasabry.oc.ui.kitchat.tool.kitWorkIcon
+import io.github.eslamasabry.oc.ui.kitchat.tool.outputLineCount
 import io.github.eslamasabry.oc.ui.kitchat.transcript.KitQuietLine
 import io.github.eslamasabry.oc.ui.kitchat.transcript.REPLY_ACTIONS_EDGE_INSET
 import io.github.eslamasabry.oc.ui.words.res.Res
@@ -76,6 +80,11 @@ import io.github.eslamasabry.oc.ui.words.res.edgeLightAnswer
 import io.github.eslamasabry.oc.ui.words.res.edgeLightHideSubAgents
 import io.github.eslamasabry.oc.ui.words.res.edgeLightMoreInside
 import io.github.eslamasabry.oc.ui.words.res.edgeLightMoreSubAgents
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import io.github.eslamasabry.oc.ui.words.res.edgeLightNotStarted
 import io.github.eslamasabry.oc.ui.words.res.edgeLightPausedUntilAnswer
 import io.github.eslamasabry.oc.ui.words.res.edgeLightShowSubAgents
@@ -738,12 +747,15 @@ private fun OneStep(
     val nowMs = if (!waitingForYou && step.state == StepState.Running) clock.read() else 0L
     val still = step.state == StepState.Running && host.work.state != WorkLineState.Running
     val view = stepToolView(step, nowMs, waitingForYou, stopSaidBelow, still)
-    val text = stepOutputShown(step, host.folds.full[key] == true)
+    val showAll = host.folds.full[key] == true
+    // A closed row only needs to know whether an output body exists, never the output text itself (B-CHAT-112):
+    // materialise `stepOutputShown` inside the body lambda, only once the row is opened.
+    val hasOutput = stepOutputAvailable(step)
     val child = step.facts.childSessionId?.takeIf { host.onOpenSession != null }
     val files = if (host.onOpenFile == null) emptyList() else step.output.artifacts.filter(::canOpenArtifact)
     val connector = step.facts.details.filterIsInstance<ToolDetail.ConnectorSearch>().firstOrNull()
-    val hasBody = stepHasBody(step, text, connector, child, files)
-    val autoOpen = opensItself(step, waitingForYou, text != null) || (waitingForYou && child != null)
+    val hasBody = stepHasBody(step, hasOutput, connector, child, files)
+    val autoOpen = opensItself(step, waitingForYou, hasOutput) || (waitingForYou && child != null)
     if (autoOpen) {
         LaunchedEffect(key) { if (host.folds.open[key] == null) host.folds.open[key] = true }
     }
@@ -756,14 +768,14 @@ private fun OneStep(
         body =
             if (!hasBody) null
             else {
-                { OneStepBody(step, key, text, host) }
+                { OneStepBody(step, key, stepOutputShown(step, showAll), host) }
             },
     )
 }
 
 private fun stepHasBody(
     step: TurnStep,
-    text: String?,
+    hasOutput: Boolean,
     connector: ToolDetail.ConnectorSearch?,
     child: String?,
     files: List<ToolArtifact>,
@@ -774,7 +786,7 @@ private fun stepHasBody(
     val hasInput = out.input.isNotEmpty() && inputHasBody(f.kind, step.state)
     val hasShell = f.kind == ToolKind.Shell && !f.subject.isNullOrBlank()
     return connector != null ||
-        text != null ||
+        hasOutput ||
         out.pruned ||
         hasInput ||
         hasShell ||
@@ -815,7 +827,7 @@ private fun stepToolView(
     val out = step.output
     val subject =
         if (f.kind == ToolKind.Shell && f.shell != null) null
-        else stepRowSubject(f.kind, step.state, f.subject, out.input, out.rawInput) ?: stepSubjectWords(f)
+        else stepRowSubject(f.kind, step.state, f.subject, out.input) { out.rawInput } ?: stepSubjectWords(f)
     val status =
         when {
             waitingForYou -> KitToolStatus.WaitingForYou
@@ -899,7 +911,7 @@ private fun ConnectorSearchNote(connector: ToolDetail.ConnectorSearch) {
 @Composable
 private fun ShellStepCommandBox(step: TurnStep, key: String, text: String?, folds: TranscriptFolds) {
     val full = folds.full[key] == true
-    val lines = remember(text) { text?.lines()?.size ?: 0 }
+    val lines = remember(text) { text?.let(::outputLineCount) ?: 0 }
     KitCommandBox(
         command = step.facts.subject ?: "",
         output = text,
@@ -1017,13 +1029,120 @@ internal fun stepOutputShown(step: TurnStep, showAll: Boolean): String? {
             // The server's own line for a stopped tool ("Tool execution interrupted: shell") is not copy: the box says
             // "Stopped before it finished" in the kit's words, the raw line stays in the message's Details.
             step.state == StepState.Stopped &&
-                io.github.eslamasabry.oc.feature.chat.presentation.StoppedSteps.isStopError(out.text.trim()) -> ""
+                StoppedSteps.isStopError(out.text) -> ""
             step.state == StepState.Running -> out.liveTail.lines().takeLast(last).joinToString("\n")
             step.state == StepState.Failed && step.facts.kind == ToolKind.Shell && !showAll ->
-                out.text.trimEnd().lines().takeLast(last).joinToString("\n")
+                lastLines(out.text, last)
             else -> out.text
         }
     return shown.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * Whether [stepOutputShown] would return text, without materialising the output (no pretty JSON, no line list), so
+ * a closed transcript row can know it has a body without reading the whole answer.
+ */
+internal fun stepOutputAvailable(step: TurnStep): Boolean {
+    val out = step.output
+    return when (step.state) {
+        StepState.Running -> out.liveTail.isNotEmpty()
+        StepState.Stopped -> stoppedOutputAvailable(out)
+        StepState.Failed ->
+            if (step.facts.kind == ToolKind.Shell) {
+                val err = out.errorText
+                if (err != null) err.any { !it.isWhitespace() }
+                else out.source.status == ToolStatus.Completed && outputValueHasNonWhitespace(out.source.output, out.source.outputValue)
+            } else out.hasText
+        else -> out.hasText
+    }
+}
+
+private fun stoppedOutputAvailable(out: ToolOutputView): Boolean {
+    val err = out.errorText
+    if (err != null) return err.isNotEmpty() && !StoppedSteps.isStopError(err)
+    if (out.source.status != ToolStatus.Completed) return false
+    return when (val value = out.source.outputValue) {
+        null -> {
+            val raw = out.source.output.orEmpty()
+            raw.isNotEmpty() && !StoppedSteps.isStopError(raw)
+        }
+        JsonNull -> false
+        is JsonPrimitive -> {
+            val text = if (value.isString) value.content else value.content.trim()
+            text.isNotEmpty() && !StoppedSteps.isStopError(text)
+        }
+        is JsonObject,
+        is JsonArray -> !jsonHasAbortMarker(value)
+        else -> false
+    }
+}
+
+private fun outputValueHasNonWhitespace(output: String?, value: JsonElement?): Boolean =
+    when (value) {
+        null -> output.orEmpty().any { !it.isWhitespace() }
+        JsonNull -> false
+        is JsonPrimitive -> if (value.isString) value.content.any { !it.isWhitespace() } else value.content.trim().isNotEmpty()
+        is JsonObject,
+        is JsonArray -> true
+        else -> true
+    }
+
+/** Whether pretty-printed [value] would contain the stop marker (the same match [StoppedSteps.isStopError] makes). */
+private fun jsonHasAbortMarker(value: JsonElement): Boolean =
+    when (value) {
+        is JsonObject -> value.any { (key, item) -> textHasAbortMarker(key) || jsonHasAbortMarker(item) }
+        is JsonArray -> value.any(::jsonHasAbortMarker)
+        is JsonPrimitive -> value.isString && textHasAbortMarker(value.content)
+        else -> false
+    }
+
+private fun textHasAbortMarker(text: String): Boolean {
+    if (text.length < ABORT_MARKER_MIN) return false
+    val lower = text.lowercase()
+    return "messageabortederror" in lower || "aborterror" in lower
+}
+
+private const val ABORT_MARKER_MIN: Int = 10
+
+/**
+ * The last [count] lines of [text] (trailing whitespace ignored, line breaks normalised to LF as
+ * `trimEnd().lines().takeLast(count).joinToString("\n")` did), without building a list of every line.
+ */
+internal fun lastLines(text: String, count: Int): String {
+    if (count <= 0) return ""
+    var end = text.length
+    while (end > 0 && text[end - 1].isWhitespace()) end--
+    if (end == 0) return ""
+    var start = 0
+    var breaks = 0
+    var i = end - 1
+    while (i >= 0) {
+        val c = text[i]
+        val br = c == '\n' || (c == '\r' && (i + 1 >= end || text[i + 1] != '\n'))
+        if (br) {
+            breaks++
+            if (breaks == count) {
+                start = i + 1
+                break
+            }
+        }
+        i--
+    }
+    val slice = text.substring(start, end)
+    if (slice.indexOf('\r') < 0) return slice
+    val out = StringBuilder(slice.length)
+    var k = 0
+    while (k < slice.length) {
+        val c = slice[k]
+        if (c == '\r') {
+            out.append('\n')
+            if (k + 1 < slice.length && slice[k + 1] == '\n') k++
+        } else {
+            out.append(c)
+        }
+        k++
+    }
+    return out.toString()
 }
 
 /** Whether a step opens by itself: a running command, not blocked on the person, that has printed something. */

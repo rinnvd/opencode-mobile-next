@@ -208,4 +208,75 @@ class RedactorTest {
         assertFalse(authKey in out, "auth key leaks")
         assertTrue("/root/projects" in out)
     }
+
+    @Test
+    fun `bounded previews keep only the line and char budget and hide cutting fragments`() {
+        val r = Redactor().apply { registerSecret("hunter22secret") }
+        val long = (1..300).joinToString("\n") { "line $it" }
+        val preview = r.redactedPreview(long, 12, 20_000)
+        assertTrue(preview.truncated)
+        assertEquals(12, preview.text.lines().size)
+        assertTrue("line 12" in preview.text)
+        assertFalse("line 13" in preview.text)
+
+        // A private key whose end is past the cut is left out wholly, not shown as an unmasked fragment.
+        val key = "-----BEGIN PRIVATE KEY-----\nMIIsecretbody\nmore\n-----END PRIVATE KEY-----"
+        val keyPreview = r.redactedPreview("before\n$key\nafter", 2, 200)
+        assertTrue(keyPreview.truncated)
+        assertFalse("MIIsecretbody" in keyPreview.text)
+        assertFalse("BEGIN PRIVATE KEY" in keyPreview.text)
+        assertTrue("before" in keyPreview.text)
+
+        // A registered secret split by a character cut loses its leading fragment.
+        val split = "x".repeat(10) + "hunter22secret"
+        val splitPreview = r.redactedPreview(split, 1, 14)
+        assertFalse("hunt" in splitPreview.text)
+        assertEquals("x".repeat(10), splitPreview.text)
+
+        // A quoted credential left open at the cut never exposes the next lines.
+        val open = "safe\npassword: \"line one\nline two secret\nline three"
+        val openPreview = r.redactedPreview(open, 2, 200)
+        assertFalse("line one" in openPreview.text)
+        assertFalse("line two" in openPreview.text)
+        assertTrue("safe" in openPreview.text)
+
+        // A quoted credential that closes inside the preview is masked, and later lines remain.
+        val closed = "password: \"hidden one\nhidden two\"\n" + (1..40).joinToString("\n") { "after $it" }
+        val closedPreview = r.redactedPreview(closed, 12, 4000)
+        assertFalse("hidden one" in closedPreview.text)
+        assertFalse("hidden two" in closedPreview.text)
+        assertTrue("after 1" in closedPreview.text)
+
+        // A URL user-info split by a character cut loses the credentials.
+        val url = "open https://user:pass@example.com/path"
+        val urlPreview = r.redactedPreview(url, 1, 18)
+        assertFalse("user:pass" in urlPreview.text)
+        assertFalse(":pa" in urlPreview.text)
+
+        // A private key begin marker split by a character cut is not shown as a fragment.
+        val pem = "xxxxxxxxxx-----BEGIN PRIVATE KEY-----\nMIIbody"
+        val pemPreview = r.redactedPreview(pem, 1, 30)
+        assertFalse("BEGIN" in pemPreview.text)
+        assertFalse("MIIbody" in pemPreview.text)
+        assertEquals("x".repeat(10), pemPreview.text)
+
+        // A JWT cut before its first dot does not expose its first segment.
+        val jwt = "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature"
+        val jwtPreview = r.redactedPreview(jwt, 1, 14)
+        assertFalse("eyJ" in jwtPreview.text)
+        assertTrue(jwtPreview.truncated)
+    }
+
+    @Test
+    fun `multiline credential risk catches headers, bearers and assignments that cross a line`() {
+        val r = Redactor().apply { registerSecret("multi\nline-secret") }
+        assertTrue(r.hasMultilineRisk("password:\nhunter2"), "assignment value on the next line")
+        assertTrue(r.hasMultilineRisk("password\n= hunter2"), "assignment operator on the next line")
+        assertTrue(r.hasMultilineRisk("Authorization: Bearer\ntokenvalue"), "bearer token on the next line")
+        assertTrue(r.hasMultilineRisk("password: \"line one\nline two\""), "quoted value across lines")
+        assertTrue(r.hasMultilineRisk("x multi\nline-secret y"), "multiline registered secret")
+        assertTrue(r.hasMultilineRisk("-----BEGIN PRIVATE KEY-----\nbody"), "private key block")
+        assertFalse(r.hasMultilineRisk("password: hunter2\nplain line"), "same-line value is safe per page")
+        assertFalse(r.hasMultilineRisk("a normal line\nanother line"), "ordinary prose")
+    }
 }

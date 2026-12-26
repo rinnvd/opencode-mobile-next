@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.eslamasabry.oc.ui.kitchat.LocalKitRedactor
 import io.github.eslamasabry.oc.ui.design.tokens.KitShapeId
 import io.github.eslamasabry.oc.ui.design.tokens.Space
 import io.github.eslamasabry.oc.ui.design.type.TextTone
@@ -44,11 +46,13 @@ public fun KitToolOutput(
 ) {
     val colors = LocalKitColors.current
     val shape = KitShapeId.Code.shape()
-    val shown = redacted(text)
+    val redactor = LocalKitRedactor.current
+    // Preview first, mask after the cut (the whole text is used only when a secret could cross it).
+    val preview = remember(text, maxLines, redactor) { redactor.redactedPreview(text, maxLines, KIT_OUTPUT_PAGE_CHARS) }
     // glass-truth 2026-11-16: output inside the transcript's reading flow is a quiet inset like a code block, never a
     // pane of glass: Glass keeps this face, as it keeps the code block's. Brutal and Paper dress it as they dress code.
     val dressed = kitDressedLook(KitSurfaceInput(role = SurfaceRole.Code, shape = KitShapeId.Code, color = colors.surface1))
-    val lines = shown.lines()
+    val lines = remember(preview.text) { if (preview.text.isEmpty()) emptyList() else preview.text.lines() }
     Column(
         modifier
             .fillMaxWidth()
@@ -61,10 +65,10 @@ public fun KitToolOutput(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.fillMaxWidth()) {
-                for (line in lines.take(maxLines)) KitMonoLtr(line, Modifier.fillMaxWidth(), TextTone.Tertiary, maxLines = 1)
+                for (line in lines) KitMonoLtr(line, Modifier.fillMaxWidth(), TextTone.Tertiary, maxLines = 1)
             }
         }
-        if (lines.size > maxLines) {
+        if (preview.truncated) {
             KitTappable(onClick = onMore, shape = KitShapeId.Button) {
                 KitText(
                     moreLabel,

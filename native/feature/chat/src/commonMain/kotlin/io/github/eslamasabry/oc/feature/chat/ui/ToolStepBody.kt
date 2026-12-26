@@ -29,9 +29,17 @@ import io.github.eslamasabry.oc.ui.kitchat.code.KitCodeKind
 import io.github.eslamasabry.oc.ui.kitchat.diff.DiffFile
 import io.github.eslamasabry.oc.ui.kitchat.diff.DiffModel
 import io.github.eslamasabry.oc.ui.kitchat.diff.KitDiffView
+import io.github.eslamasabry.oc.ui.kitchat.LocalKitRedactor
 import io.github.eslamasabry.oc.ui.kitchat.header.rememberKitMask
 import io.github.eslamasabry.oc.ui.kitchat.markdown.KitMarkdown
 import io.github.eslamasabry.oc.ui.kitchat.markdown.KitMdSource
+import io.github.eslamasabry.oc.ui.kitchat.tool.KIT_OUTPUT_PAGE_CHARS
+import io.github.eslamasabry.oc.ui.kitchat.tool.KIT_OUTPUT_PAGE_LINES
+import io.github.eslamasabry.oc.ui.kitchat.tool.KitOutputPagerControls
+import io.github.eslamasabry.oc.ui.kitchat.tool.outputLineCount
+import io.github.eslamasabry.oc.ui.kitchat.tool.rememberKitOutputPager
+import io.github.eslamasabry.oc.ui.kitchat.tool.rememberPagedOutputSource
+import io.github.eslamasabry.oc.ui.kitchat.tool.rememberSafePageText
 import io.github.eslamasabry.oc.ui.kitchat.transcript.KitQuietLine
 import io.github.eslamasabry.oc.ui.words.res.chatStepDeclinedNote
 import io.github.eslamasabry.oc.ui.words.res.chatStepPlanStopped
@@ -175,7 +183,8 @@ internal fun ToolStepBody(step: TurnStep, reply: ReplyActions?) {
     val input = output.input
     val metadata = output.metadata ?: JsonObject(emptyMap())
     val kind = step.facts.kind
-    val text = output.text
+    // Only the branch that draws output reads it; a declined/pruned/card step never materialises the answer.
+    val text by lazy(LazyThreadSafetyMode.NONE) { output.text }
     val mask = rememberKitMask()
     if (output.pruned) KitQuietLine(stringResource(Res.string.chatUiOutputPruned))
     if (kind == ToolKind.Task) {
@@ -365,8 +374,8 @@ private fun TaskBody(step: TurnStep, reply: ReplyActions?) {
         step.facts.nativeSubagent &&
             meta?.word("status") == "running" &&
             step.state == StepState.Done
-    val raw = step.output.text
-    val result =
+    val result by lazy(LazyThreadSafetyMode.NONE) {
+        val raw = step.output.text
         if (step.facts.nativeSubagent)
             raw.replace(Regex("^\\s*<subagent\\b[^>]*>\\n?"), "")
                 .replace(Regex("\\n?</subagent>\\s*$"), "")
@@ -380,6 +389,7 @@ private fun TaskBody(step: TurnStep, reply: ReplyActions?) {
                 ?.groupValues
                 ?.get(1)
                 ?.trim() ?: raw.trim()
+    }
     when {
         launched -> KitQuietLine(stringResource(Res.string.workStartedInBackground))
         step.output.errorText != null ->
@@ -403,7 +413,8 @@ private fun TaskBody(step: TurnStep, reply: ReplyActions?) {
 @Composable
 private fun AgentMessageBody(step: TurnStep, reply: ReplyActions?) {
     val input = step.output.input
-    val result = remember(step.output.text) { decoded(step.output.text) as? JsonObject }
+    // Only decoded when the input carries no message or recipient of its own (never for a closed row).
+    val result by lazy(LazyThreadSafetyMode.NONE) { decoded(step.output.text) as? JsonObject }
     val message = input["message"] ?: input["content"]
     val text = (message as? JsonPrimitive)?.content ?: result?.word("content")
     if (!text.isNullOrBlank()) StepProse(text, reply, step.partId)
@@ -532,24 +543,44 @@ private fun StepOutput(
     command: Boolean = false,
 ) {
     if (text.isBlank()) return
-    val mask = rememberKitMask()
+    val redactor = LocalKitRedactor.current
     var full by rememberSaveable(text) { mutableStateOf(false) }
     val more = stringResource(Res.string.tools44ShowAll)
-    val safe = remember(text, mask) { mask(text) }
-    val shown = if (full) safe else safe.lineSequence().take(200).joinToString("\n").take(20_000)
+    val kind =
+        if (command) KitCodeKind.Command
+        else if (code) KitCodeKind.Code else KitCodeKind.Output
+    if (full) {
+        val source = rememberPagedOutputSource(text, redactor)
+        val pager = rememberKitOutputPager(source.source)
+        val window = pager.window
+        val page = rememberSafePageText(source, window, redactor)
+        Column(androidx.compose.ui.Modifier.testTag("tool-output-paged")) {
+            KitCodeBlock(
+                source = page,
+                kind = kind,
+                language = CodeLanguage.Plain,
+                maxLines = Int.MAX_VALUE,
+                copyLabel = reply?.copyLabel,
+                onCopy = if (reply == null) null else { _ -> reply.copy(redactor.redact(text)) },
+            )
+            KitOutputPagerControls(pager)
+        }
+        return
+    }
+    // Preview first, mask after the cut; the full text is read only for a risky cut or when Copy is tapped.
+    val preview = remember(text, redactor) { redactor.redactedPreview(text, KIT_OUTPUT_PAGE_LINES, KIT_OUTPUT_PAGE_CHARS) }
+    val shown = preview.text
     KitCodeBlock(
         source = shown,
-        kind =
-            if (command) KitCodeKind.Command
-            else if (code) KitCodeKind.Code else KitCodeKind.Output,
+        kind = kind,
         language = CodeLanguage.Plain,
-        maxLines = if (full) Int.MAX_VALUE else 12,
+        maxLines = 12,
         copyLabel = reply?.copyLabel,
-        onCopy = if (reply == null) null else { _ -> reply.copy(safe) },
+        onCopy = if (reply == null) null else { _ -> reply.copy(redactor.redact(text)) },
         moreLabel = { more },
         onMore = { full = true },
     )
-    if (!full && shown.length < safe.length && shown.lines().size <= 12)
+    if (preview.truncated && outputLineCount(shown) <= 12)
         KitButton(more, { full = true }, role = KitButtonRole.Tertiary)
 }
 
@@ -559,16 +590,30 @@ private fun StepProse(text: String, reply: ReplyActions?, key: String) {
         StepOutput(text, null)
         return
     }
+    val redactor = LocalKitRedactor.current
     var full by rememberSaveable(key, text) { mutableStateOf(false) }
-    val mask = rememberKitMask()
-    val safe = remember(text, mask) { mask(text) }
-    val masked =
-        if (full) safe else safe.lineSequence().take(12).joinToString("\n").take(4000)
+    if (full) {
+        val source = rememberPagedOutputSource(text, redactor)
+        val pager = rememberKitOutputPager(source.source)
+        val window = pager.window
+        val page = rememberSafePageText(source, window, redactor)
+        val blocks =
+            remember(key, window.start, page) {
+                KitMdSource.blocks("tool:$key:${window.start}", page, streaming = false)
+            }
+        Column(Modifier.testTag("tool-prose")) {
+            KitMarkdown(blocks, reply.markdown)
+            KitOutputPagerControls(pager)
+        }
+        return
+    }
+    val preview = remember(text, redactor) { redactor.redactedPreview(text, 12, 4000) }
+    val masked = preview.text
     val blocks =
         remember(key, masked) { KitMdSource.blocks("tool:$key", masked, streaming = false) }
     Column(Modifier.testTag("tool-prose")) {
         KitMarkdown(blocks, reply.markdown)
-        if (masked.length < safe.length)
+        if (preview.truncated)
             KitButton(
                 stringResource(Res.string.tools44ShowAll),
                 { full = true },

@@ -6,7 +6,9 @@ import io.github.eslamasabry.oc.engine.transcript.ledger.StepState
 import io.github.eslamasabry.oc.engine.transcript.ledger.TurnStep
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.toolFacts
 import io.github.eslamasabry.oc.engine.transcript.turnfacts.toolOutputView
+import io.github.eslamasabry.oc.feature.chat.ui.stepOutputAvailable
 import io.github.eslamasabry.oc.feature.chat.ui.stepOutputShown
+import io.github.eslamasabry.oc.feature.chat.ui.lastLines
 import io.github.eslamasabry.oc.core.common.ids.RequestId
 import io.github.eslamasabry.oc.core.domain.events.GatewayEvent
 import io.github.eslamasabry.oc.core.model.PermissionRequest
@@ -32,6 +34,8 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -166,5 +170,42 @@ class I147LiveRunStepOutputTest {
         assertFalse(opensItself(running, waitingForYou = true, hasOutput = true))
         assertFalse(opensItself(running, waitingForYou = false, hasOutput = false))
         assertFalse(opensItself(step(StepState.Done, ToolState(ToolStatus.Completed, input = input)), false, true))
+    }
+
+    @Test
+    fun `B-CHAT-112 stepOutputAvailable matches whether stepOutputShown has text`() {
+        val cases =
+            listOf(
+                step(StepState.Done, ToolState(ToolStatus.Completed, input = input, output = "ok")),
+                step(StepState.Done, ToolState(ToolStatus.Completed, input = input, output = "")),
+                step(StepState.Running, ToolState(ToolStatus.Running, input = input)),
+                step(
+                    StepState.Running,
+                    ToolState(ToolStatus.Running, input = input, metadata = JsonObject(mapOf("output" to JsonPrimitive("tail")))),
+                ),
+                step(StepState.Failed, ToolState(ToolStatus.Error, input = input, output = lines(1..30))),
+                step(StepState.Failed, ToolState(ToolStatus.Error, input = input, output = "  \n ")),
+                step(StepState.Stopped, ToolState(ToolStatus.Error, input = input, output = "Tool execution interrupted")),
+                step(StepState.Stopped, ToolState(ToolStatus.Error, input = input, output = "real failure")),
+                step(StepState.Done, ToolState(ToolStatus.Completed, input = input, outputValue = JsonPrimitive("value"))),
+                step(StepState.Done, ToolState(ToolStatus.Completed, input = input, outputValue = JsonNull)),
+                step(StepState.Done, ToolState(ToolStatus.Completed, input = input, outputValue = JsonArray(listOf(JsonPrimitive(1))))),
+            )
+        for (case in cases) {
+            assertEquals(
+                stepOutputShown(case, showAll = false) != null,
+                stepOutputAvailable(case),
+                "state ${case.state} output available",
+            )
+        }
+    }
+
+    @Test
+    fun `B-CHAT-112 lastLines matches the old tail rule for CRLF and trailing spaces`() {
+        val text = "a\r\nb\rc\nline 4  \n  "
+        assertEquals(text.trimEnd().lines().takeLast(2).joinToString("\n"), lastLines(text, 2))
+        assertEquals("line 30", lastLines(lines(1..30), 12).lines().last())
+        assertEquals(12, lastLines(lines(1..30), 12).lines().size)
+        assertEquals("", lastLines("  \n\t", 12))
     }
 }

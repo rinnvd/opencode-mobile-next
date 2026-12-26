@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.eslamasabry.oc.core.security.Redactor
 import io.github.eslamasabry.oc.core.common.terminal.TerminalRole
 import io.github.eslamasabry.oc.core.common.terminal.TerminalSpan
 import io.github.eslamasabry.oc.core.common.terminal.TerminalText
@@ -85,16 +86,10 @@ public fun KitCommandBox(
     // glass-truth 2026-11-16: output inside the transcript's reading flow is a quiet inset like a code block, never a
     // pane of glass: Glass keeps this face, as it keeps the code block's. Brutal and Paper dress it as they dress code.
     val dressed = kitDressedLook(KitSurfaceInput(role = SurfaceRole.Code, shape = KitShapeId.Code, color = colors.surface1))
-    // The whole output is masked first (a private key spans lines), then each line again across
-    // its ANSI runs; masking twice changes nothing.
-    val raw = output?.let(redactor::redact)?.trimEnd().orEmpty()
-    val lines = if (raw.isEmpty()) emptyList() else raw.lines()
-    var expanded by remember(command, output) { mutableStateOf(false) }
-    // Dart `_CommandBox`: the first lines, "Show all" expands in place up to the inline cap and
-    // opens the full output past it.
-    val cap = KIT_COMMAND_INLINE_CAP
-    val shown = lines.take(if (expanded) cap else maxLines.coerceIn(0, cap))
-    val commandSpans = TerminalText.command(redactor.redact(TerminalText.strip(command))).drop(1)
+    val fullMode = maxLines > KIT_COMMAND_INLINE_CAP
+    val commandSpans = remember(command, redactor) {
+        TerminalText.command(redactor.redact(TerminalText.strip(command))).drop(1)
+    }
     Column(
         modifier
             .fillMaxWidth()
@@ -122,57 +117,128 @@ public fun KitCommandBox(
                 }
             }
         }
-        if (lines.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth()) {
-                SelectionContainer {
-                    // Review 2026-11-13 #5: output wider than the box fades at its edge and scrolls sideways (the
-                    // code block's scroller) instead of stopping inside a glyph.
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        CodeOverflow(colors.surface1, colors.text3) {
-                            Column {
-                                for (line in shown) TerminalStyledText(
-                                    TerminalText.line(line, redactor::redact),
-                                    colors,
-                                )
-                            }
+        if (fullMode) {
+            CommandFullOutput(output, exitLabel, emptyLabel, redactor, colors)
+        } else {
+            CommandInlineOutput(command, output, maxLines, moreLabel, onMore, exitLabel, emptyLabel, redactor, colors)
+        }
+    }
+}
+
+/** In place: a bounded preview first (redacted after the cut when safe), unfolding in place up to the inline cap. */
+@Composable
+private fun CommandInlineOutput(
+    command: String,
+    output: String?,
+    maxLines: Int,
+    moreLabel: String,
+    onMore: () -> Unit,
+    exitLabel: String?,
+    emptyLabel: String?,
+    redactor: Redactor,
+    colors: KitColors,
+) {
+    val text = output.orEmpty()
+    val totalLines = remember(text) { visibleOutputLineCount(text) }
+    val needsFull = totalLines > KIT_COMMAND_INLINE_CAP || text.length > KIT_OUTPUT_PAGE_CHARS
+    var expanded by remember(command, output) { mutableStateOf(false) }
+    val limit = if (expanded) KIT_COMMAND_INLINE_CAP else maxLines.coerceIn(0, KIT_COMMAND_INLINE_CAP)
+    val preview = remember(text, limit, redactor) { redactor.redactedPreview(text, limit, KIT_OUTPUT_PAGE_CHARS) }
+    val shownText = remember(preview.text) { preview.text.trimEnd() }
+    val shownLines = remember(shownText) { if (shownText.isEmpty()) emptyList() else shownText.lines() }
+    if (shownLines.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth()) {
+            SelectionContainer {
+                // Review 2026-11-13 #5: output wider than the box fades at its edge and scrolls sideways (the
+                // code block's scroller) instead of stopping inside a glyph.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    CodeOverflow(colors.surface1, colors.text3) {
+                        Column {
+                            for (line in shownLines) TerminalStyledText(
+                                TerminalText.line(line, redactor::redact),
+                                colors,
+                            )
                         }
                     }
                 }
             }
         }
-        // A command that ended and printed nothing says so, so "ran, printed nothing" is not mistaken for lost output.
-        if (lines.isEmpty() && !emptyLabel.isNullOrEmpty()) {
+    }
+    CommandLabels(emptyLabel, exitLabel, showEmpty = totalLines == 0)
+    if (!expanded && (totalLines > maxLines || preview.truncated)) {
+        KitTappable(
+            onClick = { if (needsFull) onMore() else expanded = true },
+            shape = KitShapeId.Button,
+        ) {
             KitText(
-                emptyLabel,
-                Modifier.testTag("kit-command-no-output"),
-                role = TypeRole.Caption,
-                tone = TextTone.Secondary,
+                moreLabel,
+                Modifier.padding(horizontal = Space.S2.dp),
+                role = TypeRole.Label,
+                tone = TextTone.Accent,
                 kind = KitTextKind.Frame,
+                maxLines = 2,
             )
         }
-        if (!exitLabel.isNullOrEmpty()) {
-            KitText(
-                exitLabel,
-                role = TypeRole.Caption,
-                tone = TextTone.Secondary,
-                kind = KitTextKind.Frame,
-            )
-        }
-        if (!expanded && lines.size > maxLines) {
-            KitTappable(
-                onClick = { if (lines.size > cap) onMore() else expanded = true },
-                shape = KitShapeId.Button,
-            ) {
-                KitText(
-                    moreLabel,
-                    Modifier.padding(horizontal = Space.S2.dp),
-                    role = TypeRole.Label,
-                    tone = TextTone.Accent,
-                    kind = KitTextKind.Frame,
-                    maxLines = 2,
-                )
+    }
+}
+
+/** The full output: one bounded page at a time, with Previous/Next 200 lines instead of one giant text block. */
+@Composable
+private fun CommandFullOutput(
+    output: String?,
+    exitLabel: String?,
+    emptyLabel: String?,
+    redactor: Redactor,
+    colors: KitColors,
+) {
+    val text = output.orEmpty()
+    val hasOutput = remember(text) { visibleOutputLineCount(text) > 0 }
+    if (!hasOutput) {
+        CommandLabels(emptyLabel, exitLabel, showEmpty = true)
+        return
+    }
+    val source = rememberPagedOutputSource(text, redactor)
+    val pager = rememberKitOutputPager(source.source)
+    val window = pager.window
+    val page = rememberSafePageText(source, window, redactor)
+    val pageLines = remember(page) { if (page.isEmpty()) emptyList() else page.lines() }
+    Column(Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CodeOverflow(colors.surface1, colors.text3) {
+                    Column {
+                        for (line in pageLines) TerminalStyledText(
+                            TerminalText.line(line, redactor::redact),
+                            colors,
+                        )
+                    }
+                }
             }
         }
+    }
+    CommandLabels(emptyLabel, exitLabel, showEmpty = false)
+    KitOutputPagerControls(pager, Modifier.padding(top = Space.S2.dp))
+}
+
+@Composable
+private fun CommandLabels(emptyLabel: String?, exitLabel: String?, showEmpty: Boolean) {
+    // A command that ended and printed nothing says so, so "ran, printed nothing" is not mistaken for lost output.
+    if (showEmpty && !emptyLabel.isNullOrEmpty()) {
+        KitText(
+            emptyLabel,
+            Modifier.testTag("kit-command-no-output"),
+            role = TypeRole.Caption,
+            tone = TextTone.Secondary,
+            kind = KitTextKind.Frame,
+        )
+    }
+    if (!exitLabel.isNullOrEmpty()) {
+        KitText(
+            exitLabel,
+            role = TypeRole.Caption,
+            tone = TextTone.Secondary,
+            kind = KitTextKind.Frame,
+        )
     }
 }
 

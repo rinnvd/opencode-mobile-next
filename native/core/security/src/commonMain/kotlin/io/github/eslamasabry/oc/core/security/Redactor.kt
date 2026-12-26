@@ -14,6 +14,9 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
+/** What [Redactor.redactedPreview] hands back: the safe bounded preview and whether more text was left out. */
+public data class RedactedPreview(val text: String, val truncated: Boolean)
+
 /**
  * The one redactor (plan 03 §10.2): a port of Flutter's KitRedact (lib/ui/kit/kit_redact.dart) plus the diagnostics
  * sanitiser (lib/diagnostics/app_diagnostics.dart) and the failed-job excerpt (lib/diagnostics/failed_job_report.dart).
@@ -85,6 +88,211 @@ public class Redactor {
     }
 
     public fun containsSecret(text: String): Boolean = redact(text) != text
+
+    /**
+     * A bounded preview: at most [maxLines] lines and [maxChars] characters, masked. A preview cut before masking
+     * never splits a secret into a fragment the patterns no longer see: when a private key block, an unclosed
+     * credential quote, a registered secret or a URL/JWT/provider-key token crosses the cut, the cut steps back
+     * before that fragment (a bounded prefix is masked; a huge rest of the text is never read or copied).
+     * [RedactedPreview.truncated] says whether more text was left out.
+     */
+    public fun redactedPreview(text: String, maxLines: Int, maxChars: Int): RedactedPreview {
+        if (text.isEmpty()) return RedactedPreview("", false)
+        val initial = previewCut(text, maxLines, maxChars)
+        if (initial >= text.length) return RedactedPreview(redact(text), false)
+        val cut = safePreviewCut(text, initial)
+        if (cut <= 0) return RedactedPreview("", true)
+        return RedactedPreview(redact(text.substring(0, cut)), cut < text.length)
+    }
+
+    /**
+     * Whether [text] holds a secret shape that can cross a line or page boundary: a private key block, a multiline
+     * registered secret, a credential name or header whose assignment or value starts on another line, a quoted value
+     * that does not close on the same line, or a bearer scheme separated from its token by a line break. A caller that
+     * pages text redacts all of it once before cutting when this is true, and otherwise may redact each line-aligned
+     * page on its own.
+     */
+    public fun hasMultilineRisk(text: String): Boolean {
+        if (text.isEmpty()) return false
+        if (PRIVATE_KEY_START.containsMatchIn(text)) return true
+        for (secret in secrets.load()) {
+            if ((secret.indexOf('\n') >= 0 || secret.indexOf('\r') >= 0) && secret in text) return true
+        }
+        return hasMultilineCredentialRisk(text)
+    }
+
+    /** The end offset of a preview: whole lines up to [maxLines], never past [maxChars], without allocating lines. */
+    private fun previewCut(text: String, maxLines: Int, maxChars: Int): Int {
+        if (maxLines <= 0 || maxChars <= 0) return 0
+        val len = text.length
+        var pos = 0
+        var lines = 0
+        var cut = 0
+        while (lines < maxLines) {
+            var j = pos
+            while (j < len && text[j] != '\n' && text[j] != '\r') j++
+            if (j > maxChars) return if (lines == 0) maxChars else minOf(cut, maxChars)
+            lines++
+            if (j >= len) return len
+            cut = j
+            if (lines == maxLines) return cut
+            var next = j + 1
+            if (text[j] == '\r' && next < len && text[next] == '\n') next++
+            if (next >= len) return len
+            pos = next
+        }
+        return cut
+    }
+
+    /**
+     * Steps [initial] back until the prefix can be masked on its own without exposing a secret that crosses the cut:
+     * before a private key block whose end is past the cut, before a credential quote left open at the cut, before a
+     * registered secret's leading fragment, and before a URL/token fragment split by a character cut. Each step only
+     * shrinks the cut, so the work stays within the preview bound.
+     */
+    private fun safePreviewCut(text: String, initial: Int): Int {
+        var cut = initial
+        var guard = 0
+        while (cut in 1 until text.length) {
+            if (guard++ > 32) return 0
+            val prefix = text.substring(0, cut)
+            var beginStart = -1
+            var from = 0
+            while (from < prefix.length) {
+                val m = PRIVATE_KEY_START.find(prefix, from) ?: break
+                beginStart = m.range.first
+                from = m.range.last + 1
+            }
+            if (beginStart >= 0 && PRIVATE_KEY.find(prefix, beginStart) == null) {
+                cut = if (beginStart < cut) beginStart else cut - 1
+                continue
+            }
+            val quote = unclosedCredentialQuoteStart(prefix)
+            if (quote in 0 until cut) {
+                cut = quote
+                continue
+            }
+            var overlap = 0
+            for (secret in secrets.load()) {
+                val k = suffixPrefixOverlap(prefix, secret)
+                if (k > overlap) overlap = k
+            }
+            if (overlap > 0) {
+                cut -= overlap
+                continue
+            }
+            val last = prefix[prefix.length - 1]
+            val charCut = text[cut] != '\n' && text[cut] != '\r' && last != '\n' && last != '\r'
+            if (charCut) {
+                val url = URL_CUT_SUFFIX.find(prefix)
+                val token = TOKEN_CUT_SUFFIX.find(prefix)
+                val jwt = JWT_CUT_SUFFIX.find(prefix)
+                val pem = PEM_CUT_SUFFIX.find(prefix)
+                val start =
+                    listOfNotNull(url?.range?.first, token?.range?.first, jwt?.range?.first, pem?.range?.first)
+                        .minOrNull()
+                if (start != null && start in 0 until cut) {
+                    cut = start
+                    continue
+                }
+            }
+            return cut
+        }
+        return cut
+    }
+
+    private fun suffixPrefixOverlap(text: String, secret: String): Int {
+        val max = minOf(text.length, secret.length - 1)
+        for (k in max downTo 1) {
+            var j = 0
+            val offset = text.length - k
+            while (j < k && text[offset + j] == secret[j]) j++
+            if (j == k) return k
+        }
+        return 0
+    }
+
+    /** Offset of a credential value's opening quote left unclosed in [s], or -1. */
+    private fun unclosedCredentialQuoteStart(s: String): Int {
+        var earliest = -1
+        fun note(at: Int) {
+            if (at in 0 until s.length && (earliest < 0 || at < earliest)) earliest = at
+        }
+        var from = 0
+        while (from < s.length) {
+            val m = NAMED_VALUE.find(s, from) ?: break
+            from = m.range.last + 1
+            if (inPath(s, m.range.first)) continue
+            val name = m.groupValues[1]
+            if (!CREDENTIAL_NAME.matches(name) && !ENV_NAME.matches(name)) continue
+            val start = m.range.last + 1
+            if (start < s.length && isQuote(s[start]) && closingQuote(s, start + 1, s[start]) < 0) note(start)
+        }
+        from = 0
+        while (from < s.length) {
+            val m = AUTH_HEADER.find(s, from) ?: break
+            from = m.range.last + 1
+            if (inPath(s, m.range.first)) continue
+            val lead = m.groupValues[1]
+            val keyQuote = m.groupValues[2]
+            val start = m.range.last + 1
+            if (start < s.length && isQuote(s[start])) {
+                if (closingQuote(s, start + 1, s[start]) < 0) note(start)
+            } else if (lead.isNotEmpty() && keyQuote.isEmpty()) {
+                if (closingQuote(s, start, lead[0]) < 0) note(start)
+            }
+        }
+        return earliest
+    }
+
+    private fun hasMultilineCredentialRisk(s: String): Boolean {
+        // The assignment patterns use `\s*` around `:`/`=` and the bearer pattern `\s+`, so a match itself spanning a
+        // line break means the value begins on another line; redacting pages separately would then leave it unmasked.
+        var from = 0
+        while (from < s.length) {
+            val m = NAMED_VALUE.find(s, from) ?: break
+            from = m.range.last + 1
+            if (inPath(s, m.range.first)) continue
+            val name = m.groupValues[1]
+            if (!CREDENTIAL_NAME.matches(name) && !ENV_NAME.matches(name)) continue
+            if (m.value.indexOf('\n') >= 0 || m.value.indexOf('\r') >= 0) return true
+            val start = m.range.last + 1
+            if (start < s.length && isQuote(s[start]) && quoteCrossesLine(s, start + 1, s[start])) return true
+        }
+        from = 0
+        while (from < s.length) {
+            val m = AUTH_HEADER.find(s, from) ?: break
+            from = m.range.last + 1
+            if (inPath(s, m.range.first)) continue
+            if (m.value.indexOf('\n') >= 0 || m.value.indexOf('\r') >= 0) return true
+            val lead = m.groupValues[1]
+            val keyQuote = m.groupValues[2]
+            val start = m.range.last + 1
+            if (start < s.length && isQuote(s[start])) {
+                if (quoteCrossesLine(s, start + 1, s[start])) return true
+            } else if (lead.isNotEmpty() && keyQuote.isEmpty()) {
+                if (quoteCrossesLine(s, start, lead[0])) return true
+            }
+        }
+        from = 0
+        while (from < s.length) {
+            val m = BEARER.find(s, from) ?: break
+            from = m.range.last + 1
+            if (m.value.indexOf('\n') >= 0 || m.value.indexOf('\r') >= 0) return true
+        }
+        return false
+    }
+
+    private fun quoteCrossesLine(s: String, from: Int, quote: Char): Boolean {
+        val close = closingQuote(s, from, quote)
+        if (close < 0) return true
+        var i = from
+        while (i < close) {
+            if (s[i] == '\n' || s[i] == '\r') return true
+            i++
+        }
+        return false
+    }
 
     /**
      * Only the registered secrets of [text] masked, none of [redact]'s patterns: for text that has its own pattern
@@ -337,6 +545,14 @@ public class Redactor {
         private val URL_SCHEME = Regex("""(?:\b[A-Za-z][A-Za-z0-9+.\-]*:|^|=)//""")
         private val QUERY_MARK = Regex("[?&#]")
         private val PRIVATE_KEY = Regex("""-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----[\s\S]*?-----END \1-----""")
+        private val PRIVATE_KEY_START = Regex("""-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----""")
+        private val URL_CUT_SUFFIX = Regex("""://[^\s/?#@]*$""")
+        private val TOKEN_CUT_SUFFIX =
+            Regex(
+                """(?<![A-Za-z0-9_\-])(?:(?:sk-ant-|sk-proj-|sk-|AIza|github_pat_|gh[pousr]_|xox[abpr]-)[A-Za-z0-9_\-]*|[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]*){1,2})$""",
+            )
+        private val JWT_CUT_SUFFIX = Regex("""(?<![A-Za-z0-9_\-])eyJ[A-Za-z0-9_\-]*$""")
+        private val PEM_CUT_SUFFIX = Regex("""-{1,5}[A-Z0-9 -]*$""")
         private val DECLARATION = Regex("""\b(?:const|let|var|final)\s+$""")
         private val INVOCATION = Regex("""(?:await\s+)?[A-Za-z_$][A-Za-z0-9_$.]*\s*\(""")
         private val JWT_CANDIDATE =

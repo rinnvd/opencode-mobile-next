@@ -5,11 +5,13 @@ import io.github.eslamasabry.oc.core.model.transcript.ToolState
 import io.github.eslamasabry.oc.core.model.transcript.ToolStatus
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -231,5 +233,23 @@ class ToolOutputTest {
         assertTrue(boundedTail(wide).length <= LIVE_TAIL_CHARS)
         assertEquals("", boundedTail(""))
         assertEquals("only", boundedTail("only\n"))
+    }
+
+    @Test
+    fun `hasText says whether text is non-empty without building structured output`() {
+        fun view(state: ToolState) = toolOutputView(state, null)
+        assertTrue(view(ToolState(ToolStatus.Completed, output = "answer")).hasText)
+        assertTrue(view(ToolState(ToolStatus.Completed, output = "  ")).hasText)
+        assertFalse(view(ToolState(ToolStatus.Completed, output = "")).hasText)
+        assertFalse(view(ToolState(ToolStatus.Completed)).hasText)
+        assertTrue(view(ToolState(ToolStatus.Completed, outputValue = obj("{\"a\": 1}"))).hasText)
+        assertTrue(view(ToolState(ToolStatus.Completed, outputValue = JsonArray(emptyList()))).hasText)
+        assertTrue(view(ToolState(ToolStatus.Completed, outputValue = JsonPrimitive("value"))).hasText)
+        assertFalse(view(ToolState(ToolStatus.Completed, outputValue = JsonPrimitive(""))).hasText)
+        assertTrue(view(ToolState(ToolStatus.Completed, outputValue = JsonPrimitive(7))).hasText)
+        assertFalse(view(ToolState(ToolStatus.Error, output = "")).hasText)
+        assertTrue(view(ToolState(ToolStatus.Error, output = "boom")).hasText)
+        assertFalse(view(ToolState(ToolStatus.Running, output = "tail")).hasText)
+        assertFalse(view(ToolState(ToolStatus.Pending, output = "early")).hasText)
     }
 }

@@ -54,7 +54,7 @@ internal fun stepRowSubject(
     state: StepState,
     subject: String?,
     input: JsonObject,
-    rawInput: String,
+    rawInput: () -> String,
 ): String? {
     if (subject != null) return subject
     if (kind !in FILE_KINDS) return null
@@ -62,7 +62,7 @@ internal fun stepRowSubject(
     val path =
         PATH_KEYS.firstNotNullOfOrNull { key ->
             (input[key] as? JsonPrimitive)?.takeIf { it != JsonNull && it.isString }?.content?.trim()?.ifEmpty { null }
-        } ?: rawPath(rawInput)
+        } ?: rawPath(rawInput())
     return path?.let(::fileName)
 }
 

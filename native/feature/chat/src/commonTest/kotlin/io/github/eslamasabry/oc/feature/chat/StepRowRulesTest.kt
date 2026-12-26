@@ -41,21 +41,21 @@ class StepRowRulesTest {
     @Test
     fun `E20-S14 a waiting Write names its file as soon as the streamed input has the whole path`() {
         val half = """{"filePath":"/home/me/app/src/ma"""
-        assertNull(stepRowSubject(ToolKind.Write, StepState.Pending, null, none, half), "a half-sent path is not shown")
+        assertNull(stepRowSubject(ToolKind.Write, StepState.Pending, null, none) { half }, "a half-sent path is not shown")
         val closed = """{"filePath":"/home/me/app/src/main.kt","content":"fun main() {"""
-        assertEquals("main.kt", stepRowSubject(ToolKind.Write, StepState.Pending, null, none, closed))
+        assertEquals("main.kt", stepRowSubject(ToolKind.Write, StepState.Pending, null, none) { closed })
         val escaped = """{"file_path":"C:\\work\\notes \"v2\".md","""
-        assertEquals("notes \"v2\".md", stepRowSubject(ToolKind.Write, StepState.Pending, null, none, escaped))
+        assertEquals("notes \"v2\".md", stepRowSubject(ToolKind.Write, StepState.Pending, null, none) { escaped })
     }
 
     @Test
     fun `E20-S14 the structured input and the engine's own subject come first`() {
         val input = JsonObject(mapOf("filePath" to JsonPrimitive("lib/ui/chat_screen.dart")))
-        assertEquals("chat_screen.dart", stepRowSubject(ToolKind.Edit, StepState.Pending, null, input, ""))
-        assertEquals("given.kt", stepRowSubject(ToolKind.Write, StepState.Pending, "given.kt", input, ""))
+        assertEquals("chat_screen.dart", stepRowSubject(ToolKind.Edit, StepState.Pending, null, input) { "" })
+        assertEquals("given.kt", stepRowSubject(ToolKind.Write, StepState.Pending, "given.kt", input) { "" })
         // Other kinds and settled steps are left to the engine.
-        assertNull(stepRowSubject(ToolKind.Shell, StepState.Pending, null, input, ""))
-        assertNull(stepRowSubject(ToolKind.Write, StepState.Done, null, input, ""))
+        assertNull(stepRowSubject(ToolKind.Shell, StepState.Pending, null, input) { "" })
+        assertNull(stepRowSubject(ToolKind.Write, StepState.Done, null, input) { "" })
     }
 
     @Test

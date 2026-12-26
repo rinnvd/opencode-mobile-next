@@ -81,6 +81,25 @@ public data class ToolOutputView(
     public val rawInput: String by lazy {
         if (source.status == ToolStatus.Pending) source.inputRaw ?: "" else prettyJson(source.input)
     }
+
+    /**
+     * Whether [text] would be non-empty, worked out without building it (no pretty-printing of structured output):
+     * lets a closed transcript row know it has an output body without materialising a large answer.
+     */
+    public val hasText: Boolean
+        get() =
+            when {
+                errorText != null -> errorText.isNotEmpty()
+                source.status != ToolStatus.Completed -> false
+                else ->
+                    when (val value = source.outputValue) {
+                        null -> !(source.output ?: "").isEmpty()
+                        is JsonObject,
+                        is JsonArray -> true
+                        JsonNull -> false
+                        is JsonPrimitive -> if (value.isString) value.content.isNotEmpty() else value.content.trim().isNotEmpty()
+                    }
+            }
 }
 
 /** A running command keeps at most this many of its last lines for the live view. */
