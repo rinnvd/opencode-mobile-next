@@ -968,7 +968,7 @@ class WorldComposerFilesModelsTest {
 
     @Test
     fun `empty managed lists and empty maps leave provider choices unchanged`() = runTest {
-        for (managed in listOf(emptyMap(), mapOf("prov" to emptyList()))) {
+        for (managed in listOf<Map<String, List<String>>>(emptyMap(), mapOf("prov" to emptyList()))) {
             val f =
                 Fixture(
                     this,

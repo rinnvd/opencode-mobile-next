@@ -3,6 +3,7 @@ package io.github.eslamasabry.oc.engine.integrations.catalog
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -295,6 +296,7 @@ try: code = main()""",
     fun `a write holds both locks and refuses while another change holds either`() {
         config.mkdirs()
         file.writeText("{}")
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------"))
         assertEquals(
             ProviderModelsWrite.Busy.code,
             holding(File(config, ".oc-provider.lock")) { run(ProviderModelsScript.setInput("box", listOf("m1"))) },

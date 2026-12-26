@@ -208,7 +208,7 @@
     <string name="nlibModelsPickOne">Chọn ít nhất một mô hình.</string>
     <string name="nlibModelsEmpty">Không có mô hình nào được trả về. Danh sách hiện tại không thay đổi.</string>
     <string name="nlibModelsNoMatch">Không có mô hình nào khớp với tìm kiếm của bạn.</string>
-    <string name="nlibModelsNotChat">Không phải mô hình trò chuyện</string>
+    <string name="nlibModelsNotChat">Không phải mô hình dành cho cuộc trò chuyện</string>
     <string name="nlibModelsFailed">Không thể lấy danh sách mô hình. Thử lại.</string>
     <string name="nlibModelsUnsupported">Không thể tự động lấy mô hình cho nhà cung cấp này.</string>
     <string name="nlibModelsMissingKey">Thiếu khóa đã lưu. Nhập lại khóa API để lấy mô hình.</string>

@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -79,7 +80,7 @@ class PromptPreflightTest {
         val accepted = assertIs<SendOutcome.Accepted>(d.outcomes.value.single())
         assertEquals(localId, accepted.localId)
         assertTrue(w.queue.entries().isEmpty())
-        assertNull(d.localTurns.value[REF])
+        assertNotNull(d.localTurns.value[REF], "the ordinary accepted line is kept, as without a gate")
     }
 
     @Test

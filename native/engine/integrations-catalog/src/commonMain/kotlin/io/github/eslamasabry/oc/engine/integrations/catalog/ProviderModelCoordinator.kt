@@ -407,7 +407,13 @@ public class ProviderModelCoordinator(
             }
             val provider = fetchProvider(providerId)
             val endpoint = provider?.let(::modelProviderEndpoint)
-            if (!local || modelHost == null || endpoint == null || endpoint.refusal != null) {
+            if (
+                !local ||
+                    modelHost == null ||
+                    provider == null ||
+                    endpoint == null ||
+                    endpoint.refusal != null
+            ) {
                 clear()
                 continue
             }
