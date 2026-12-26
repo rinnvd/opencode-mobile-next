@@ -205,7 +205,7 @@ public class ConnectionDelivery(
     private val preflight: PromptPreflight? = preflights.singleOrNull()
     private suspend fun gatePrompt(): PromptPreflightResult =
         try {
-            preflight?.beforePrompt(profile.id) ?: PromptPreflightResult.Pass
+            preflight?.beforePrompt(profileId) ?: PromptPreflightResult.Pass
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -216,7 +216,7 @@ public class ConnectionDelivery(
         it.openOfflineQueue(clock, scope, dispatchers).also { shared ->
             val detach = shared.attach(profile.id, connection)
             val detachPreflight =
-                preflight?.let { gate -> shared.attachPreflight(profile.id) { gate.beforePrompt(profile.id) } }
+                preflight?.let { gate -> shared.attachPreflight(profileId) { gate.beforePrompt(profileId) } }
             scope.coroutineContext[Job]?.invokeOnCompletion {
                 detach()
                 detachPreflight?.invoke()

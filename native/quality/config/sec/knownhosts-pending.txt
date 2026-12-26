@@ -3,3 +3,4 @@
 cdimage.ubuntu.com   # android/linux BuiltinLinux.kt rootfs download (16 §2.5 EG-5)
 registry.npmjs.org   # engine/runtime install: pinned OpenCode archives, verbatim Flutter host/install scripts (BUILD-RUNTIME-B)
 nodejs.org           # engine/runtime install AgentHostJob: pinned Node for agents, verbatim Flutter script (BUILD-RUNTIME-B)
+api.openai.com   # engine/integrations-catalog ProviderModelDiscovery: OpenAI default base URL for official provider discovery

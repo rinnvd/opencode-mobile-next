@@ -199,7 +199,7 @@
     <string name="nlibCustomRemoveNotGoneBody">OpenCodeをもう一度再起動してください。それでも一覧に残る場合は、「詳細」を開いてください。</string>
     <string name="nlibModelsTitle">モデルを選択</string>
     <string name="nlibModelsRefresh">モデルを再読み込み</string>
-    <string name="nlibModelsRefreshHint">このプロバイダーのモデル一覧を再度取得</string>
+    <string name="nlibModelsRefreshHint">このプロバイダーのモデル一覧をもう一度取得</string>
     <string name="nlibModelsReplaceNote">登録する前にモデルを選択してください。保存すると、このプロバイダーのモデル一覧全体が置き換わります。</string>
     <string name="nlibModelsSearch">モデルを検索</string>
     <string name="nlibModelsSelectAll">すべて選択</string>

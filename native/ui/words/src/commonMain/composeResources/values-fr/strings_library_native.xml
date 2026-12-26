@@ -205,7 +205,7 @@
     <string name="nlibModelsReplaceNote">Choisissez les modèles avant de les enregistrer. L'enregistrement remplace toute la liste de modèles de ce fournisseur.</string>
     <string name="nlibModelsSearch">Rechercher des modèles</string>
     <string name="nlibModelsSelectAll">Tout sélectionner</string>
-    <string name="nlibModelsClear">Tout désélectionner</string>
+    <string name="nlibModelsClear">Effacer</string>
     <string name="nlibModelsSave">Enregistrer les modèles</string>
     <string name="nlibModelsPickOne">Sélectionnez au moins un modèle.</string>
     <string name="nlibModelsEmpty">Aucun modèle n'a été renvoyé. La liste actuelle reste inchangée.</string>

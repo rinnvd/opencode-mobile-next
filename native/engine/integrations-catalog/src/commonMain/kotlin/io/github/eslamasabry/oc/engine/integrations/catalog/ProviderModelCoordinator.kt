@@ -367,7 +367,7 @@ public class ProviderModelCoordinator(
         return restore
     }
 
-    override suspend fun providerEdited(providerId: String) = lane.withLock {
+    override suspend fun providerEdited(providerId: String): Unit = lane.withLock {
         val state = store.read(profile)
         if (providerId in state.managed) {
             store.writeManaged(profile, state.managed - providerId)

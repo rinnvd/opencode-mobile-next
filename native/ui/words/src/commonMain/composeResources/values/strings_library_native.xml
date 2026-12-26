@@ -250,7 +250,7 @@
     <string name="nlibModelsPickOne">Select at least one model.</string>
     <string name="nlibModelsEmpty">No models were returned. The current list stays unchanged.</string>
     <string name="nlibModelsNoMatch">No models match your search.</string>
-    <string name="nlibModelsNotChat">Not a chat model</string>
+    <string name="nlibModelsNotChat">Not a conversation model</string>
     <string name="nlibModelsFailed">Could not fetch the model list. Try again.</string>
     <string name="nlibModelsUnsupported">Models cannot be fetched automatically for this provider.</string>
     <string name="nlibModelsMissingKey">The saved key is missing. Enter the API key again to fetch models.</string>
