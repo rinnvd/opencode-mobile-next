@@ -7,8 +7,8 @@ Status: Approved and implemented on `feat/root-bridge` (implementation notes in 
 
 When a person adds an API key under Providers → provider → Add an API key for an
 OpenAI-compatible provider on this phone's own OpenCode server, the provider's
-models are often absent from the server catalog. The current workaround is to
-create a custom provider and type model ids by hand.
+models are often absent from the server catalog. Creating a custom provider no
+longer asks for model ids by hand.
 
 The app should instead ask the provider's own OpenAI-compatible `GET /models`
 endpoint with the entered key, let the person choose models, write that list for
@@ -254,11 +254,14 @@ If no model list changed, no restart occurs and the prompt is sent directly.
   Never delete unrelated or hand-written provider fields. For an app-declared
   custom provider, restoring the original models keeps the entry in the shape
   the custom-provider edit/remove flow expects.
-- **Existing custom-provider edit form**: saving a custom-provider edit for a
-  discovery-managed provider makes the form's models the new source of truth
-  and clears the managed override/pending discovery state for that provider, so
-  the picker and config never silently disagree. A later key refresh can
-  discover and replace again.
+- **Custom-provider add and edit forms**: neither form asks for model ids by
+  hand. An add draft with an empty model list is valid and declares
+  `models: {}`; the discovery flow fills it from the provider's `/models`
+  endpoint after the key is saved. Editing a custom provider changes only its
+  name, address or ID-fixed declaration and keeps the model list already in the
+  settings file, clearing the managed override/pending discovery state so the
+  picker and config never silently disagree. A later key refresh can discover
+  and replace again.
 - Every stored key is registered with the redactor and swept with its profile.
 
 ## Acceptance criteria

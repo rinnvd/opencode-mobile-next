@@ -515,7 +515,7 @@ Files:
 
 - Supported packages/base URLs exactly as Task 2 states; other providers keep current behavior with a
   notice and key copy stored only for lifecycle cleanup.
-- Auto list caps at 256 valid ids (manual form cap 64 remains for custom-provider forms).
+- Auto list caps at 256 valid ids (engine draft cap 64 remains for declarations).
 - First-prompt auto replacement uses chat/text candidates; empty result never overwrites.
 - Restore snapshot is kept encrypted because model options could contain headers.
 - Preflight returns `RetryAfterReconnect` after any config write + restart so the pending prompt is queued
@@ -540,3 +540,8 @@ Files:
 - Task 7/12 flow coverage lives in `LibraryProviderModelsTest` (session + fake `ProviderModelsPort`) and
   `ModelPickerFlowTest` (picker state mapping); the coordinator's restart/readiness path is not
   ViewModel-tested because this environment has no Compose/Android test runtime.
+- Custom-provider add and edit sheets no longer render the manual "Model IDs, one per line" field. An add
+  draft may have an empty model list and declares `models: {}`; edit keeps the models already read from the
+  settings file. The coordinator accepts the declared provider as a fallback when `/provider` omits an
+  empty-model custom provider on key save, refresh and first-prompt recheck; the recorded managed address
+  is used for refresh/recheck when the live catalog has no row.
