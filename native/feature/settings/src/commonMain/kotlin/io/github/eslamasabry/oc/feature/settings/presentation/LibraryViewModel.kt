@@ -105,7 +105,40 @@ public sealed interface LibrarySheet {
 
     /** Edit a provider this app declared (DESIGN 2A): the same form with the id fixed and the values filled in. */
     public data class EditProvider(val id: String) : LibrarySheet
+
+    /** Pick the models a provider's `/models` API returned; saving replaces `providers.<id>.models`. */
+    public data class ModelPicker(val provider: IntegrationInfo) : LibrarySheet
 }
+
+public enum class ModelPickerPhase {
+    Loading,
+    Candidates,
+    Failed,
+    Saving,
+}
+
+public sealed interface ModelPickerNotice {
+    public data object Unsupported : ModelPickerNotice
+
+    public data object Failed : ModelPickerNotice
+
+    public data object MissingKey : ModelPickerNotice
+
+    public data object SavedNotLoaded : ModelPickerNotice
+
+    public data object RestartFailed : ModelPickerNotice
+
+    public data object Refused : ModelPickerNotice
+}
+
+public data class ModelPickerUi(
+    val phase: ModelPickerPhase = ModelPickerPhase.Loading,
+    val models: List<DiscoveredModel> = emptyList(),
+    val selected: Set<String> = emptySet(),
+    val notice: ModelPickerNotice? = null,
+    /** True when this provider already had an app-managed list before this picker opened. */
+    val replacing: Boolean = false,
+)
 
 public data class LibraryUi(
     val tab: LibraryTab = LibraryTab.Commands,
@@ -122,6 +155,7 @@ public data class LibraryUi(
     val skillConversation: SkillConversationResult? = null,
     val skillConversationRef: ConversationRef? = null,
     val customProvider: CustomProviderUi = CustomProviderUi(),
+    val modelPicker: ModelPickerUi = ModelPickerUi(),
 )
 
 public interface LibraryActions {
@@ -211,6 +245,25 @@ public interface LibraryActions {
 
     /** Restart this phone's OpenCode so it loads (or forgets) the saved provider. */
     public fun restartForProvider(id: String)
+
+    /** Ask the provider's `/models` API again and open the picker; never writes the settings file. */
+    public fun refreshModels(provider: IntegrationInfo)
+
+    public fun toggleModel(id: String)
+
+    /** Select the given candidate ids (the visible rows of the picker). */
+    public fun selectModels(ids: List<String>)
+
+    public fun clearModels()
+
+    /** The picker's checked rows after one change (kept only for models the API returned). */
+    public fun setModelSelection(selected: Set<String>)
+
+    /** Save the picked models: writes the provider's list, restarts, refreshes the catalog. */
+    public fun saveModels()
+
+    /** Ask the provider's `/models` API again from a failed picker. */
+    public fun retryModels()
 }
 
 @AssistedInject
@@ -253,7 +306,9 @@ public class LibraryViewModel(
 
     override fun back() {
         if (mutable.value.link != null) cancelLink()
-        else if (mutable.value.sheet != null) show(null) else nav.back()
+        else if (mutable.value.modelPicker.phase == ModelPickerPhase.Saving) Unit
+        else if (mutable.value.sheet != null) show(null)
+        else nav.back()
     }
 
     override fun tab(value: LibraryTab) {
@@ -277,6 +332,7 @@ public class LibraryViewModel(
             mutable.update { it.copy(registry = null) }
         }
         mutable.update {
+            val previousSheet = it.sheet
             it.copy(
                 sheet = sheet,
                 locked = false,
@@ -299,6 +355,12 @@ public class LibraryViewModel(
                         is LibrarySheet.Provider -> it.customProvider.reopened()
                         else -> it.customProvider
                     },
+                modelPicker =
+                    if (sheet is LibrarySheet.ModelPicker) {
+                        if ((previousSheet as? LibrarySheet.ModelPicker)?.provider?.id == sheet.provider.id)
+                            it.modelPicker
+                        else ModelPickerUi(phase = ModelPickerPhase.Loading)
+                    } else ModelPickerUi(),
             )
         }
         if (sheet == LibrarySheet.Registry && registryStore == null)
@@ -606,8 +668,196 @@ public class LibraryViewModel(
         }
     }
 
-    override fun key(provider: IntegrationInfo, key: String) =
-        act({ it.connectKey(provider, key) }) { mutable.update { it.copy(sheet = null) } }
+    override fun key(provider: IntegrationInfo, key: String) {
+        val library = session ?: return
+        if (mutable.value.working || mutable.value.locked) return
+        val trimmed = key.trim()
+        mutable.update { it.copy(working = true, notice = null) }
+        viewModelScope.launch {
+            val result =
+                try {
+                    library.connectKey(provider, trimmed)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    mutable.update { it.copy(working = false) }
+                }
+            if (result !is Outcome.Ok) return@launch
+            mutable.update {
+                it.copy(
+                    sheet = LibrarySheet.ModelPicker(provider),
+                    modelPicker = ModelPickerUi(phase = ModelPickerPhase.Loading),
+                    locked = false,
+                )
+            }
+            val discovery =
+                try {
+                    library.discoverAfterKeySave(provider.id, trimmed)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            if ((mutable.value.sheet as? LibrarySheet.ModelPicker)?.provider?.id != provider.id)
+                return@launch
+            val managed = library.providerManagedModels(provider.id)
+            mutable.update {
+                it.copy(
+                    modelPicker =
+                        it.modelPicker.after(discovery).copy(replacing = managed != null)
+                )
+            }
+        }
+    }
+
+    override fun refreshModels(provider: IntegrationInfo) {
+        val library = session ?: return
+        if (mutable.value.working || mutable.value.locked) return
+        mutable.update {
+            it.copy(
+                sheet = LibrarySheet.ModelPicker(provider),
+                modelPicker = ModelPickerUi(phase = ModelPickerPhase.Loading),
+                notice = null,
+                locked = false,
+            )
+        }
+        viewModelScope.launch {
+            val discovery =
+                try {
+                    library.refreshModels(provider.id)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            if ((mutable.value.sheet as? LibrarySheet.ModelPicker)?.provider?.id != provider.id)
+                return@launch
+            val managed = library.providerManagedModels(provider.id)
+            mutable.update {
+                it.copy(
+                    modelPicker =
+                        it.modelPicker.after(discovery).copy(replacing = managed != null)
+                )
+            }
+        }
+    }
+
+    override fun toggleModel(id: String) {
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        if (picker.models.none { it.id == id }) return
+        mutable.update {
+            it.copy(
+                modelPicker =
+                    picker.copy(
+                        selected = if (id in picker.selected) picker.selected - id else picker.selected + id,
+                        notice = null,
+                    )
+            )
+        }
+    }
+
+    override fun selectModels(ids: List<String>) {
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        val known = picker.models.map { it.id }.toSet()
+        val chosen = picker.selected + ids.filter { it in known }
+        mutable.update { it.copy(modelPicker = picker.copy(selected = chosen, notice = null)) }
+    }
+
+    override fun clearModels() {
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        mutable.update { it.copy(modelPicker = picker.copy(selected = emptySet(), notice = null)) }
+    }
+
+    override fun setModelSelection(selected: Set<String>) {
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        val known = picker.models.map { it.id }.toSet()
+        mutable.update {
+            it.copy(
+                modelPicker =
+                    picker.copy(selected = selected.filter { id -> id in known }.toSet(), notice = null)
+            )
+        }
+    }
+
+    override fun saveModels() {
+        val library = session ?: return
+        val sheet = mutable.value.sheet as? LibrarySheet.ModelPicker ?: return
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        val ids = picker.models.map { it.id }.filter { it in picker.selected }
+        if (ids.isEmpty()) return
+        mutable.update {
+            it.copy(
+                modelPicker =
+                    it.modelPicker.copy(phase = ModelPickerPhase.Saving, notice = null)
+            )
+        }
+        viewModelScope.launch {
+            val outcome =
+                try {
+                    library.saveModels(sheet.provider.id, ids)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    ProviderModelSave.Refused(ProviderModelRefusal.Failed)
+                } finally {
+                    if (
+                        (mutable.value.sheet as? LibrarySheet.ModelPicker)?.provider?.id ==
+                            sheet.provider.id &&
+                            mutable.value.modelPicker.phase == ModelPickerPhase.Saving
+                    ) {
+                        mutable.update {
+                            it.copy(
+                                modelPicker =
+                                    it.modelPicker.copy(phase = ModelPickerPhase.Candidates)
+                            )
+                        }
+                    }
+                }
+            if ((mutable.value.sheet as? LibrarySheet.ModelPicker)?.provider?.id != sheet.provider.id)
+                return@launch
+            when (outcome) {
+                ProviderModelSave.Saved ->
+                    mutable.update {
+                        it.copy(sheet = null, modelPicker = ModelPickerUi())
+                    }
+                ProviderModelSave.SavedNotLoaded ->
+                    mutable.update {
+                        it.copy(
+                            modelPicker =
+                                it.modelPicker.copy(notice = ModelPickerNotice.SavedNotLoaded)
+                        )
+                    }
+                ProviderModelSave.EmptySelection ->
+                    mutable.update {
+                        it.copy(modelPicker = it.modelPicker.copy(notice = ModelPickerNotice.Refused))
+                    }
+                is ProviderModelSave.RestartFailed ->
+                    mutable.update {
+                        it.copy(
+                            modelPicker =
+                                it.modelPicker.copy(notice = ModelPickerNotice.RestartFailed)
+                        )
+                    }
+                is ProviderModelSave.Refused ->
+                    mutable.update {
+                        it.copy(modelPicker = it.modelPicker.copy(notice = ModelPickerNotice.Refused))
+                    }
+            }
+        }
+    }
+
+    override fun retryModels() {
+        val sheet = mutable.value.sheet as? LibrarySheet.ModelPicker ?: return
+        if (mutable.value.modelPicker.phase == ModelPickerPhase.Saving) return
+        refreshModels(sheet.provider)
+    }
 
     override fun start(
         provider: IntegrationInfo,
@@ -793,3 +1043,40 @@ public fun librarySkillProse(content: String, name: String): String {
 /** The tab a route names. With none named the page opens on its first tab, Commands, the page's name. */
 internal fun libraryInitialTab(name: String?): LibraryTab =
     LibraryTab.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LibraryTab.Commands
+
+/** Maps one discovery answer onto the picker; a missing answer reads as a failed fetch. */
+internal fun ModelPickerUi.after(discovery: ProviderDiscovery?): ModelPickerUi =
+    when (discovery) {
+        is ProviderDiscovery.Candidates -> {
+            val ids = discovery.models.map { it.id }.toSet()
+            copy(
+                phase = ModelPickerPhase.Candidates,
+                models = discovery.models,
+                selected = discovery.selected.filter { it in ids }.toSet(),
+                notice = null,
+            )
+        }
+        is ProviderDiscovery.Unsupported ->
+            copy(
+                phase = ModelPickerPhase.Failed,
+                models = emptyList(),
+                selected = emptySet(),
+                notice = ModelPickerNotice.Unsupported,
+            )
+        is ProviderDiscovery.Failed ->
+            copy(
+                phase = ModelPickerPhase.Failed,
+                models = emptyList(),
+                selected = emptySet(),
+                notice =
+                    if (discovery.missingKey) ModelPickerNotice.MissingKey
+                    else ModelPickerNotice.Failed,
+            )
+        null ->
+            copy(
+                phase = ModelPickerPhase.Failed,
+                models = emptyList(),
+                selected = emptySet(),
+                notice = ModelPickerNotice.Failed,
+            )
+    }

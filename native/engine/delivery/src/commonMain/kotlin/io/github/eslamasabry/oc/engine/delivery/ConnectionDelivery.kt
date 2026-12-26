@@ -38,6 +38,8 @@ import io.github.eslamasabry.oc.engine.delivery.port.ConversationFacts
 import io.github.eslamasabry.oc.engine.delivery.port.DeliveryConnection
 import io.github.eslamasabry.oc.engine.delivery.port.GatewaySendLink
 import io.github.eslamasabry.oc.engine.delivery.port.ObservedPromptReceipts
+import io.github.eslamasabry.oc.engine.delivery.port.PromptPreflight
+import io.github.eslamasabry.oc.engine.delivery.port.PromptPreflightResult
 import io.github.eslamasabry.oc.engine.delivery.port.SendLink
 import io.github.eslamasabry.oc.engine.delivery.port.StopMemory
 import io.github.eslamasabry.oc.engine.delivery.queue.OfflineQueue
@@ -113,6 +115,7 @@ public class DeliveryStorage(
 public interface DeliveryStorageBindings {
     @Multibinds(allowEmpty = true) public val deliveryStores: Set<DeliveryStorage>
     @Multibinds(allowEmpty = true) public val interactiveSendChecks: Set<InteractiveSendCheck>
+    @Multibinds(allowEmpty = true) public val promptPreflights: Set<PromptPreflight>
 }
 
 /**
@@ -146,6 +149,7 @@ public class ConnectionDelivery(
     private val interactiveSendChecks: Set<InteractiveSendCheck> = emptySet(),
     private val reporting: Reporting = NoReporting,
     recoveryVisibility: Set<RunRecoveryVisibility> = emptySet(),
+    preflights: Set<PromptPreflight> = emptySet(),
 ) {
     private val profileId = profile.id
     private val tracing: PromptTracing? = tracers.firstOrNull()?.forConnection(profile.id.raw)
@@ -198,10 +202,25 @@ public class ConnectionDelivery(
      * B-500: the app's one offline queue (never one per connection); this connection's link sends its server's
      * waiting prompts until the connection ends.
      */
+    private val preflight: PromptPreflight? = preflights.singleOrNull()
+    private suspend fun gatePrompt(): PromptPreflightResult =
+        try {
+            preflight?.beforePrompt(profile.id) ?: PromptPreflightResult.Pass
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            PromptPreflightResult.Pass
+        }
+
     public val queue: OfflineQueue? = storage?.let {
         it.openOfflineQueue(clock, scope, dispatchers).also { shared ->
             val detach = shared.attach(profile.id, connection)
-            scope.coroutineContext[Job]?.invokeOnCompletion { detach() }
+            val detachPreflight =
+                preflight?.let { gate -> shared.attachPreflight(profile.id) { gate.beforePrompt(profile.id) } }
+            scope.coroutineContext[Job]?.invokeOnCompletion {
+                detach()
+                detachPreflight?.invoke()
+            }
         }
     }
     public val engine: PromptDelivery? = queue?.let {
@@ -238,6 +257,7 @@ public class ConnectionDelivery(
             clock,
             scope,
             reporting,
+            preflight = ::gatePrompt,
         )
     }
 

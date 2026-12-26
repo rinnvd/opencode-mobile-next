@@ -143,6 +143,10 @@ public class ProviderModelCoordinator(
         }
 
     override suspend fun connect(providerId: String, key: String): ProviderDiscovery = lane.withLock {
+        // A remote server's settings file is never written from this phone, so no key copy or pending write is kept.
+        if (!isLocalProfile()) {
+            return@withLock ProviderDiscovery.Unsupported(ModelProviderRefusal.UnsupportedProvider)
+        }
         if (store.saveKey(profile, providerId, key) !is Outcome.Ok) {
             return@withLock ProviderDiscovery.Failed(null)
         }
@@ -414,7 +418,7 @@ public class ProviderModelCoordinator(
             }
             when (val fetched = http.models(requireNotNull(endpoint.baseUrl), key)) {
                 is ModelFetch.Refused -> {
-                    if (entry.retriesLeft > 0) {
+                    if (fetched.reason.isTransient() && entry.retriesLeft > 0) {
                         updated[providerId] = entry.copy(retriesLeft = entry.retriesLeft - 1)
                     } else {
                         clear()

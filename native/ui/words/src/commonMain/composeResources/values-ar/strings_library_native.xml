@@ -201,4 +201,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">حاول مرة أخرى، أو شغّل OpenCode من «هذا الهاتف». يبقى في القائمة حتى يُعاد تشغيل OpenCode.</string>
     <string name="nlibCustomRemoveNotGoneTitle">أُزيل %1$s، لكن OpenCode ما زال يعرضه</string>
     <string name="nlibCustomRemoveNotGoneBody">أعد تشغيل OpenCode مرة أخرى. إن بقي ظاهرًا بعدها، افتح «التفاصيل».</string>
+    <string name="nlibModelsTitle">اختيار النماذج</string>
+    <string name="nlibModelsRefresh">تحديث النماذج</string>
+    <string name="nlibModelsRefreshHint">إعادة جلب قائمة نماذج هذا المزوّد</string>
+    <string name="nlibModelsReplaceNote">اختر النماذج قبل تسجيلها. الحفظ يستبدل قائمة نماذج هذا المزوّد بالكامل.</string>
+    <string name="nlibModelsSearch">ابحث في النماذج</string>
+    <string name="nlibModelsSelectAll">تحديد الكل</string>
+    <string name="nlibModelsClear">مسح التحديد</string>
+    <string name="nlibModelsSave">حفظ النماذج</string>
+    <string name="nlibModelsPickOne">اختر نموذجًا واحدًا على الأقل.</string>
+    <string name="nlibModelsEmpty">لم تُرجع أي نماذج. تبقى القائمة الحالية دون تغيير.</string>
+    <string name="nlibModelsNoMatch">لا توجد نماذج تطابق بحثك.</string>
+    <string name="nlibModelsNotChat">ليس نموذج محادثة</string>
+    <string name="nlibModelsFailed">تعذّر جلب قائمة النماذج. أعد المحاولة.</string>
+    <string name="nlibModelsUnsupported">لا يمكن جلب النماذج تلقائيًا لهذا المزوّد.</string>
+    <string name="nlibModelsMissingKey">المفتاح المحفوظ مفقود. أدخل مفتاح API مرة أخرى لجلب النماذج.</string>
+    <string name="nlibModelsRefused">تعذّر تحديث ملف الإعدادات. تبقى قائمة النماذج دون تغيير.</string>
+    <string name="nlibModelsSavedNotLoaded">حُفظت النماذج، لكن OpenCode لم يحمّلها بعد. أعد المحاولة أو أعد تشغيل OpenCode من هذا الهاتف.</string>
+    <string name="nlibModelsRestartFailed">حُفظت النماذج، لكن OpenCode لم يُعد التشغيل. أعد المحاولة.</string>
+    <string name="nlibModelsChecking">جارٍ جلب النماذج…</string>
+    <string name="nlibModelsSaving">جارٍ حفظ النماذج…</string>
+    <string name="nlibModelsRestarting">جارٍ إعادة تشغيل OpenCode على هذا الهاتف…</string>
+    <string name="nlibModelsRetry">أعد المحاولة</string>
+    <string name="nlibModelsCancel">إلغاء</string>
 </resources>

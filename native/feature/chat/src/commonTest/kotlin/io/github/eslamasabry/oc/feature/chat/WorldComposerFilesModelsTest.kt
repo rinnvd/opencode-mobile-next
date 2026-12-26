@@ -376,6 +376,7 @@ class WorldComposerFilesModelsTest {
         selection: ModelRef? = null,
         runtime: String? = null,
         val stores: Stores = Stores(),
+        managed: io.github.eslamasabry.oc.feature.chat.world.ManagedModelsReader? = null,
         /**
          * As on the phone (F2 r2): the server keeps the client's message id (OpenCode 2), so a bubble knows its row
          * before the echo, and the world's main context behaves as the phone's immediate main dispatcher
@@ -470,7 +471,12 @@ class WorldComposerFilesModelsTest {
                 app,
                 dispatchers,
             )
-        val worlds = GraphChatWorlds(registry, setOf(drafts))
+        val worlds =
+            GraphChatWorlds(
+                registry,
+                setOf(drafts),
+                managedModels = setOfNotNull(managed),
+            )
         val world: ChatWorld by lazy { worlds.open(ref) }
 
         /**
@@ -903,6 +909,81 @@ class WorldComposerFilesModelsTest {
             assertFalse(models.loading)
             assertNull(models.failure)
         }
+
+    private fun managedReader(byProfile: Map<ProfileId, Map<String, List<String>>>) =
+        object : io.github.eslamasabry.oc.feature.chat.world.ManagedModelsReader {
+            override fun managed(profile: ProfileId): Map<String, List<String>> = byProfile[profile].orEmpty()
+        }
+
+    private fun twoProviderSnapshot() =
+        CatalogSnapshot(
+            persistentListOf(
+                CatalogProvider("prov", "Prov", true, null),
+                CatalogProvider("b", "Bee", true, null),
+            ),
+            persistentListOf(
+                catalogModel("m1"),
+                catalogModel("m2"),
+                catalogModel("b1", provider = "b"),
+            ),
+            persistentListOf(),
+        )
+
+    @Test
+    fun `managed provider shows only its managed ids and leaves other providers untouched`() = runTest {
+        val f =
+            Fixture(
+                this,
+                selection = ModelRef("prov", "m2"),
+                managed = managedReader(mapOf(ProfileId("p") to mapOf("prov" to listOf("m1", "m2")))),
+            )
+        f.operations.catalog = Outcome.Ok(twoProviderSnapshot())
+        f.operations.defaults = Outcome.Ok(ChatDefaults(ModelRef("prov", "m2"), null))
+        f.switchesModels()
+        f.open()
+        assertIs<Outcome.Ok<Unit>>(f.world.loadModels())
+        val choices = f.world.models.value.choices
+        assertEquals(listOf("m1", "m2", "b1"), choices.map { it.modelId })
+        assertEquals("m2", f.world.models.value.selected?.modelId)
+    }
+
+    @Test
+    fun `managed provider drops unlisted choices but keeps the current selection visible`() = runTest {
+        val f =
+            Fixture(
+                this,
+                selection = ModelRef("prov", "m2"),
+                managed = managedReader(mapOf(ProfileId("p") to mapOf("prov" to listOf("m1")))),
+            )
+        f.operations.catalog = Outcome.Ok(twoProviderSnapshot())
+        f.operations.defaults = Outcome.Ok(ChatDefaults(ModelRef("prov", "m2"), null))
+        f.switchesModels()
+        f.open()
+        assertIs<Outcome.Ok<Unit>>(f.world.loadModels())
+        val choices = f.world.models.value.choices
+        assertEquals(listOf("m1", "b1", "m2"), choices.map { it.modelId })
+        assertEquals("m2", f.world.models.value.selected?.modelId)
+        assertEquals("m2", choices.last().modelId)
+    }
+
+    @Test
+    fun `empty managed lists and empty maps leave provider choices unchanged`() = runTest {
+        for (managed in listOf(emptyMap(), mapOf("prov" to emptyList()))) {
+            val f =
+                Fixture(
+                    this,
+                    selection = ModelRef("prov", "m1"),
+                    managed = managedReader(mapOf(ProfileId("p") to managed)),
+                )
+            f.operations.catalog = Outcome.Ok(twoProviderSnapshot())
+            f.operations.defaults = Outcome.Ok(ChatDefaults(ModelRef("prov", "m1"), null))
+            f.switchesModels()
+            f.open()
+            assertIs<Outcome.Ok<Unit>>(f.world.loadModels())
+            assertEquals(listOf("m1", "m2", "b1"), f.world.models.value.choices.map { it.modelId })
+            assertEquals("m1", f.world.models.value.selected?.modelId)
+        }
+    }
 
     @Test
     fun `B-CHAT-105 an absent session model resolves to the catalog default`() = runTest {

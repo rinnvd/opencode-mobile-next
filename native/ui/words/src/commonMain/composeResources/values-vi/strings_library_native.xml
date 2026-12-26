@@ -197,4 +197,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">Hãy thử lại, hoặc khởi động OpenCode từ Điện thoại này. Nó vẫn nằm trong danh sách cho đến khi OpenCode khởi động lại.</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$s đã được xóa, nhưng OpenCode vẫn liệt kê nó</string>
     <string name="nlibCustomRemoveNotGoneBody">Hãy khởi động lại OpenCode lần nữa. Nếu sau đó nó vẫn còn trong danh sách, hãy mở Chi tiết.</string>
+    <string name="nlibModelsTitle">Chọn mô hình</string>
+    <string name="nlibModelsRefresh">Làm mới mô hình</string>
+    <string name="nlibModelsRefreshHint">Lấy lại danh sách mô hình của nhà cung cấp này</string>
+    <string name="nlibModelsReplaceNote">Chọn các mô hình trước khi đăng ký. Lưu sẽ thay thế toàn bộ danh sách mô hình của nhà cung cấp này.</string>
+    <string name="nlibModelsSearch">Tìm mô hình</string>
+    <string name="nlibModelsSelectAll">Chọn tất cả</string>
+    <string name="nlibModelsClear">Bỏ chọn tất cả</string>
+    <string name="nlibModelsSave">Lưu mô hình</string>
+    <string name="nlibModelsPickOne">Chọn ít nhất một mô hình.</string>
+    <string name="nlibModelsEmpty">Không có mô hình nào được trả về. Danh sách hiện tại không thay đổi.</string>
+    <string name="nlibModelsNoMatch">Không có mô hình nào khớp với tìm kiếm của bạn.</string>
+    <string name="nlibModelsNotChat">Không phải mô hình trò chuyện</string>
+    <string name="nlibModelsFailed">Không thể lấy danh sách mô hình. Thử lại.</string>
+    <string name="nlibModelsUnsupported">Không thể tự động lấy mô hình cho nhà cung cấp này.</string>
+    <string name="nlibModelsMissingKey">Thiếu khóa đã lưu. Nhập lại khóa API để lấy mô hình.</string>
+    <string name="nlibModelsRefused">Không thể cập nhật tệp cài đặt. Danh sách mô hình không thay đổi.</string>
+    <string name="nlibModelsSavedNotLoaded">Đã lưu mô hình, nhưng OpenCode chưa tải chúng. Thử lại hoặc khởi động lại OpenCode từ Điện thoại này.</string>
+    <string name="nlibModelsRestartFailed">Đã lưu mô hình, nhưng OpenCode không khởi động lại. Thử lại.</string>
+    <string name="nlibModelsChecking">Đang lấy mô hình…</string>
+    <string name="nlibModelsSaving">Đang lưu mô hình…</string>
+    <string name="nlibModelsRestarting">Đang khởi động lại OpenCode trên điện thoại này…</string>
+    <string name="nlibModelsRetry">Thử lại</string>
+    <string name="nlibModelsCancel">Hủy</string>
 </resources>

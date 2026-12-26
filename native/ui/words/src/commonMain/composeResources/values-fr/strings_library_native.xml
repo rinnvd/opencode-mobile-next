@@ -199,4 +199,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">Réessayez, ou démarrez OpenCode depuis Ce téléphone. Il reste dans la liste jusqu’au redémarrage d’OpenCode.</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$s est supprimé, mais OpenCode le liste encore</string>
     <string name="nlibCustomRemoveNotGoneBody">Redémarrez OpenCode encore une fois. S’il est toujours listé ensuite, ouvrez Détails.</string>
+    <string name="nlibModelsTitle">Choisir des modèles</string>
+    <string name="nlibModelsRefresh">Actualiser les modèles</string>
+    <string name="nlibModelsRefreshHint">Récupérer à nouveau la liste des modèles de ce fournisseur</string>
+    <string name="nlibModelsReplaceNote">Choisissez les modèles avant de les enregistrer. L'enregistrement remplace toute la liste de modèles de ce fournisseur.</string>
+    <string name="nlibModelsSearch">Rechercher des modèles</string>
+    <string name="nlibModelsSelectAll">Tout sélectionner</string>
+    <string name="nlibModelsClear">Tout désélectionner</string>
+    <string name="nlibModelsSave">Enregistrer les modèles</string>
+    <string name="nlibModelsPickOne">Sélectionnez au moins un modèle.</string>
+    <string name="nlibModelsEmpty">Aucun modèle n'a été renvoyé. La liste actuelle reste inchangée.</string>
+    <string name="nlibModelsNoMatch">Aucun modèle ne correspond à votre recherche.</string>
+    <string name="nlibModelsNotChat">Pas un modèle de conversation</string>
+    <string name="nlibModelsFailed">Impossible de récupérer la liste des modèles. Réessayez.</string>
+    <string name="nlibModelsUnsupported">Les modèles ne peuvent pas être récupérés automatiquement pour ce fournisseur.</string>
+    <string name="nlibModelsMissingKey">La clé enregistrée est manquante. Saisissez à nouveau la clé API pour récupérer les modèles.</string>
+    <string name="nlibModelsRefused">Impossible de mettre à jour le fichier de paramètres. La liste des modèles reste inchangée.</string>
+    <string name="nlibModelsSavedNotLoaded">Modèles enregistrés, mais OpenCode ne les a pas encore chargés. Réessayez ou redémarrez OpenCode depuis Ce téléphone.</string>
+    <string name="nlibModelsRestartFailed">Modèles enregistrés, mais OpenCode n'a pas redémarré. Réessayez.</string>
+    <string name="nlibModelsChecking">Récupération des modèles…</string>
+    <string name="nlibModelsSaving">Enregistrement des modèles…</string>
+    <string name="nlibModelsRestarting">Redémarrage d'OpenCode sur ce téléphone…</string>
+    <string name="nlibModelsRetry">Réessayer</string>
+    <string name="nlibModelsCancel">Annuler</string>
 </resources>

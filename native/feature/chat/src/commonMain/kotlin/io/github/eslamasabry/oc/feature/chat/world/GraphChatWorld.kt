@@ -120,6 +120,8 @@ public interface ChatDraftBindings {
     @Multibinds(allowEmpty = true) public val conversationDrafts: Set<ConversationDrafts>
 
     @Multibinds(allowEmpty = true) public val recentModelsBackings: Set<RecentModelsBacking>
+
+    @Multibinds(allowEmpty = true) public val managedModelsReaders: Set<ManagedModelsReader>
 }
 
 /** Flutter `ModelLibrary.recentLimit`. */
@@ -143,6 +145,7 @@ public class GraphChatWorlds @Suppress("LongParameterList") constructor(
     private val readRecorders: Set<SessionReadRecorder> = emptySet(),
     private val readSharing: Set<ChatReadSharing> = emptySet(),
     private val phoneServers: Set<ChatPhoneServer> = emptySet(),
+    private val managedModels: Set<ManagedModelsReader> = emptySet(),
     private val lastKnown: Set<ChatLastKnown> = emptySet(),
     storages: Set<io.github.eslamasabry.oc.engine.delivery.DeliveryStorage> = emptySet(),
     private val glances: Set<ChatGlance> = emptySet(),
@@ -166,6 +169,7 @@ public class GraphChatWorlds @Suppress("LongParameterList") constructor(
         check(draftStores.size <= 1) { "multiple conversation draft stores" }
         check(recentBackings.size <= 1) { "multiple recent model stores" }
         check(histories.size <= 1) { "multiple prompt history stores" }
+        check(managedModels.size <= 1) { "multiple managed model readers" }
         check(lastKnown.size <= 1) { "multiple last-known transcript stores" }
         check(glances.size <= 1) { "multiple conversation glances" }
         check(connectionOpeners.size <= 1) { "multiple chat connection openers" }
@@ -196,6 +200,7 @@ public class GraphChatWorlds @Suppress("LongParameterList") constructor(
                     glance = glances.singleOrNull(),
                     connectionOpener = connectionOpeners.singleOrNull(),
                     deliveryStorage = deliveryStorage,
+                    managedModels = managedModels.singleOrNull(),
                 ) to 0)
         open[ref] = world to holders + 1
         if (holders == 0) world.attach()
@@ -247,6 +252,8 @@ internal class GraphChatWorld @Suppress("LongParameterList") constructor(
     private val connectionOpener: ChatConnectionOpener? = null,
     /** B-500: the app's delivery storage: its one offline queue takes a send made with no connection. */
     private val deliveryStorage: io.github.eslamasabry.oc.engine.delivery.DeliveryStorage? = null,
+    /** App-managed model ids per provider: the picker shows exactly these for the managed provider. */
+    private val managedModels: ManagedModelsReader? = null,
 ) : ChatWorld, TurnFeedSource, VoiceConversationSession {
     // CHAT-TRANSCRIPT: full messages, run and retry facts for the turn facts (steps, results,
     // context).
@@ -1996,14 +2003,14 @@ internal class GraphChatWorld @Suppress("LongParameterList") constructor(
         val snapshot = (catalog as Outcome.Ok).value
         val enabledProviders = snapshot.providers.filter { it.enabled }.mapTo(HashSet()) { it.id }
         val providerNames = snapshot.providers.associate { it.id to it.name.ifBlank { it.id } }
-        val choices = ArrayList<ComposerModel>()
+        val collected = ArrayList<ComposerModel>()
         val seen = HashSet<Pair<String, String>>()
         for (m in snapshot.models) {
             if (m.providerId !in enabledProviders) continue
             if (runtime != null && m.providerId != runtime) continue
             if (!seen.add(m.providerId to m.id)) continue
             // Safe display metadata only; raw provider config never leaves the catalog.
-            choices +=
+            collected +=
                 ComposerModel(
                     m.providerId,
                     m.id,
@@ -2065,10 +2072,6 @@ internal class GraphChatWorld @Suppress("LongParameterList") constructor(
                     upstreamModelId = m.upstreamModelId?.trim()?.takeIf { it.isNotEmpty() },
                 )
         }
-        recentModels.prune(
-            ref.profileId.raw,
-            choices.mapTo(HashSet()) { it.providerId to it.modelId },
-        )
         if (currentAttached() !== a) return staleModels()
         catalogDefaults = (defaults as? Outcome.Ok)?.value
         val agents =
@@ -2095,6 +2098,42 @@ internal class GraphChatWorld @Suppress("LongParameterList") constructor(
             (readback as? Outcome.Failed)?.failure
                 ?: if (session?.model == null) (defaults as? Outcome.Failed)?.failure else null
         val effective = if (failure != null) null else session?.model ?: catalogDefaults?.model
+        val managed = managedModels?.managed(ref.profileId).orEmpty()
+        var choices: List<ComposerModel> = collected
+        val managedIds = managed.filterValues { it.isNotEmpty() }
+        if (managedIds.isNotEmpty()) {
+            val present = snapshot.providers.mapTo(HashSet()) { it.id }
+            val filtered = ArrayList<ComposerModel>(collected.size + 1)
+            val kept = HashSet<Pair<String, String>>()
+            for (choice in collected) {
+                val ids = managedIds[choice.providerId]
+                if (ids != null && choice.providerId in present && choice.modelId !in ids) continue
+                if (kept.add(choice.providerId to choice.modelId)) filtered += choice
+            }
+            // An open chat keeps its current choice visible even when a managed list no longer names it.
+            val extras =
+                listOfNotNull(
+                    mutableModels.value.selected,
+                    effective?.let { ref ->
+                        collected.firstOrNull {
+                            it.providerId == ref.providerId && it.modelId == ref.modelId
+                        }
+                    },
+                )
+            for (extra in extras) {
+                val ids = managedIds[extra.providerId] ?: continue
+                if (extra.providerId !in present) continue
+                if (extra.modelId !in ids && kept.add(extra.providerId to extra.modelId)) {
+                    filtered += extra
+                }
+            }
+            choices = filtered
+        }
+        recentModels.prune(
+            ref.profileId.raw,
+            choices.mapTo(HashSet()) { it.providerId to it.modelId },
+        )
+        if (currentAttached() !== a) return staleModels()
         val resolved = effective?.let { ref ->
             choices.firstOrNull { it.providerId == ref.providerId && it.modelId == ref.modelId }
         }

@@ -119,6 +119,8 @@ public data class LibraryInventory(
     val declared: ImmutableList<DeclaredProvider> = persistentListOf(),
     /** While a custom-provider restart runs: its honest phase, so the sheet names the real stage. */
     val customRestart: CustomProviderRestartPhase? = null,
+    /** Providers whose API key this app holds a copy of for model discovery. */
+    val modelKeys: ImmutableSet<String> = persistentSetOf(),
 ) {
     /** A skeleton is only for a first-ever load: with kept lists the screen shows a quiet bar instead. */
     val coldLoading: Boolean
@@ -136,6 +138,7 @@ public class LibrarySession(
     private val scope: CoroutineScope,
     private val clock: Clock,
     private val kept: LibraryLastKnown? = null,
+    private val providerModels: ((ProfileId) -> ProviderModelsPort?)? = null,
 ) {
     private val lane = Mutex()
     private val mutable = MutableStateFlow(firstInventory())
@@ -297,6 +300,12 @@ public class LibrarySession(
         // The read step fills `declared`: which providers the settings file holds on this phone. Off this phone,
         // or when the read refuses, the list is empty: the rows then say only what the server lists.
         val declared = if (src.current()) declaredProviders(src) else persistentListOf()
+        val modelKeys =
+            if (src.current()) {
+                val port = providerModels?.invoke(src.profile)
+                if (port == null) emptySet()
+                else try { port.keys() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptySet() }
+            } else emptySet()
         if (failures.isEmpty() && src.current()) {
             val shelf = KeptLibrary.of(mutable.value)
             kept?.let { k -> scope.launch { k.keep(src.profile, place(src), shelf) } }
@@ -306,6 +315,7 @@ public class LibrarySession(
                 loading = false,
                 fromKept = false,
                 declared = declared,
+                modelKeys = modelKeys.toImmutableSet(),
                 skillConversationsSupported =
                     src.current() &&
                         src.capabilities.serverCatalog &&
@@ -446,24 +456,104 @@ public class LibrarySession(
         it.operations.connectIntegrationKey(provider.id, key.trim())
     }
 
-    public suspend fun disconnect(provider: IntegrationInfo): Outcome<Unit> = mutate {
-        it.operations.disconnectIntegration(provider)
+    /**
+     * After the server accepted a new key: remember a copy in the encrypted store, mark the provider for the
+     * first-prompt recheck and ask its `/models` API for candidates. The sheet reads the result; nothing is written
+     * into the settings file yet.
+     */
+    public suspend fun discoverAfterKeySave(providerId: String, key: String): ProviderDiscovery? = lane.withLock {
+        val src = current() ?: return@withLock null
+        val port = providerModels?.invoke(src.profile) ?: return@withLock null
+        val result = port.connect(providerId, key)
+        if (src.current()) {
+            val keys = try { port.keys() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptySet() }
+            mutable.update { it.copy(modelKeys = keys.toImmutableSet()) }
+        }
+        result
+    }
+
+    /** Writes the chosen models into this phone's settings file, restarts and waits for the catalog. */
+    public suspend fun saveModels(providerId: String, ids: List<String>): ProviderModelSave = lane.withLock {
+        val src = current()
+        val port = src?.let { providerModels?.invoke(it.profile) }
+            ?: return@withLock ProviderModelSave.Refused(ProviderModelRefusal.Unavailable)
+        val outcome = port.saveSelection(providerId, ids)
+        if (src.current()) refreshInside()
+        outcome
+    }
+
+    /** Asks the provider's `/models` API again for the sheet; never writes the settings file. */
+    public suspend fun refreshModels(providerId: String): ProviderDiscovery? = lane.withLock {
+        val src = current() ?: return@withLock null
+        providerModels?.invoke(src.profile)?.refresh(providerId)
+    }
+
+    /** The managed model list for [providerId], when the app replaced it; null when unmanaged. */
+    public suspend fun providerManagedModels(providerId: String): List<String>? {
+        val src = current() ?: return null
+        return try {
+            providerModels?.invoke(src.profile)?.managed(providerId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    public suspend fun disconnect(provider: IntegrationInfo): Outcome<Unit> = lane.withLock {
+        val result = mutateOnLane { it.operations.disconnectIntegration(provider) }
+        if (result is Outcome.Ok) {
+            cleanupModels { it.keyRemoved(provider.id) }
+            mutable.update { it.copy(modelKeys = (it.modelKeys - provider.id).toImmutableSet()) }
+            if (current() != null) refreshInside()
+        }
+        result
     }
 
     public suspend fun credential(id: String, action: String, label: String = ""): Outcome<Unit> =
-        mutate { src ->
-            val gateway = src.server.facet<IntegrationCredentialGateway>()
-            if (!src.capabilities.integrationCredentials || gateway == null)
-                return@mutate Outcome.Failed(
-                    Failure.Unavailable(FeatureId("integrationCredentials"))
-                )
-            when (action) {
-                "rename" -> gateway.renameCredential(id, label)
-                "activate" -> gateway.activateCredential(id)
-                "remove" -> gateway.removeCredential(id)
-                else -> Outcome.Failed(Failure.UnreadableReply())
+        lane.withLock {
+            val providerId =
+                mutable.value.providers
+                    .firstOrNull { provider -> provider.connections.any { it.id == id } }
+                    ?.id
+            val result =
+                mutateOnLane { src ->
+                    val gateway = src.server.facet<IntegrationCredentialGateway>()
+                    if (!src.capabilities.integrationCredentials || gateway == null)
+                        return@mutateOnLane Outcome.Failed(
+                            Failure.Unavailable(FeatureId("integrationCredentials"))
+                        )
+                    when (action) {
+                        "rename" -> gateway.renameCredential(id, label)
+                        "activate" -> gateway.activateCredential(id)
+                        "remove" -> gateway.removeCredential(id)
+                        else -> Outcome.Failed(Failure.UnreadableReply())
+                    }
+                }
+            if (action == "remove" && result is Outcome.Ok && providerId != null) {
+                cleanupModels { it.keyRemoved(providerId) }
+                mutable.update { it.copy(modelKeys = (it.modelKeys - providerId).toImmutableSet()) }
+                if (current() != null) refreshInside()
             }
+            result
         }
+
+    /** Runs a lifecycle cleanup; a restore the file refused stays pending and surfaces as a failed notice. */
+    private suspend fun cleanupModels(block: suspend (ProviderModelsPort) -> ProviderCleanup?) {
+        val profile = profileId ?: return
+        val port = providerModels?.invoke(profile) ?: return
+        val cleanup =
+            try {
+                block(port)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ProviderCleanup.NotRestored(ProviderModelRefusal.Failed)
+            }
+        if (cleanup is ProviderCleanup.NotRestored) {
+            mutable.update { it.copy(notice = LibraryNotice.Failed) }
+        }
+    }
 
     public suspend fun mcp(server: McpServerInfo, remove: Boolean = false): Outcome<Unit> =
         mutate { src ->
@@ -484,23 +574,25 @@ public class LibrarySession(
     }
 
     private suspend fun mutate(block: suspend (LibrarySource) -> Outcome<Unit>): Outcome<Unit> =
-        lane.withLock {
-            val src = current() ?: return@withLock refused(LibraryNotice.Changed)
-            mutable.update { it.copy(busy = true, notice = null) }
-            try {
-                val result = block(src)
-                mutable.update {
-                    it.copy(
-                        notice =
-                            if (result is Outcome.Ok) LibraryNotice.Done else LibraryNotice.Failed
-                    )
-                }
-                if (src.current()) refreshInside()
-                return@withLock result
-            } finally {
-                mutable.update { it.copy(busy = false) }
+        lane.withLock { mutateOnLane(block) }
+
+    private suspend fun mutateOnLane(block: suspend (LibrarySource) -> Outcome<Unit>): Outcome<Unit> {
+        val src = current() ?: return refused(LibraryNotice.Changed)
+        mutable.update { it.copy(busy = true, notice = null) }
+        try {
+            val result = block(src)
+            mutable.update {
+                it.copy(
+                    notice =
+                        if (result is Outcome.Ok) LibraryNotice.Done else LibraryNotice.Failed
+                )
             }
+            if (src.current()) refreshInside()
+            return result
+        } finally {
+            mutable.update { it.copy(busy = false) }
         }
+    }
 
     /**
      * Pull request 142: checks the form against the ids the server lists now (an id it already has would patch that
@@ -540,6 +632,12 @@ public class LibrarySession(
                 host == null -> CustomProviderOutcome.Refused(CustomProviderRefusal.Unavailable)
                 else -> editDeclared(host, providerId, draft)
             }
+        if (outcome is CustomProviderOutcome.SavedNotLoaded) {
+            cleanupModels { port ->
+                port.providerEdited(providerId)
+                null
+            }
+        }
         if (src?.current() == true) refreshInside()
         outcome
     }
@@ -558,6 +656,13 @@ public class LibrarySession(
                 host == null -> CustomProviderOutcome.Refused(CustomProviderRefusal.Unavailable)
                 else -> removeDeclared(src, host, providerId)
             }
+        if (
+            outcome == CustomProviderOutcome.RemovedNotRestarted ||
+                outcome is CustomProviderOutcome.RemovePartial
+        ) {
+            cleanupModels { it.providerRemoved(providerId) }
+            mutable.update { it.copy(modelKeys = (it.modelKeys - providerId).toImmutableSet()) }
+        }
         if (src?.current() == true) refreshInside()
         outcome
     }

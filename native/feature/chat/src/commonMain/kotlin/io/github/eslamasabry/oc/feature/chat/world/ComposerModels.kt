@@ -117,6 +117,14 @@ public data class SavedSessionModel(
     val variant: String = "",
 )
 
+/**
+ * App-managed model ids per provider for the local profile: the chat picker narrows that provider's catalog choices to
+ * these ids (and keeps the conversation's current choice visible). Empty for remote profiles and unmanaged providers.
+ */
+public interface ManagedModelsReader {
+    public fun managed(profile: io.github.eslamasabry.oc.core.common.ids.ProfileId): Map<String, List<String>>
+}
+
 public interface RecentModelsBacking {
     /** Newest first as (providerId, modelId). */
     public fun load(profile: String): List<Pair<String, String>>?

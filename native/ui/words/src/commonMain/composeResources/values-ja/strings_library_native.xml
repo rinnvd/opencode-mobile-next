@@ -197,4 +197,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">もう一度お試しください。または、「このスマートフォン」からOpenCodeを起動してください。OpenCodeが再起動するまで一覧に残ります。</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$sを削除しましたが、OpenCodeの一覧にまだ表示されています</string>
     <string name="nlibCustomRemoveNotGoneBody">OpenCodeをもう一度再起動してください。それでも一覧に残る場合は、「詳細」を開いてください。</string>
+    <string name="nlibModelsTitle">モデルを選択</string>
+    <string name="nlibModelsRefresh">モデルを再読み込み</string>
+    <string name="nlibModelsRefreshHint">このプロバイダーのモデル一覧を再度取得</string>
+    <string name="nlibModelsReplaceNote">登録する前にモデルを選択してください。保存すると、このプロバイダーのモデル一覧全体が置き換わります。</string>
+    <string name="nlibModelsSearch">モデルを検索</string>
+    <string name="nlibModelsSelectAll">すべて選択</string>
+    <string name="nlibModelsClear">選択を解除</string>
+    <string name="nlibModelsSave">モデルを保存</string>
+    <string name="nlibModelsPickOne">モデルを少なくとも1つ選択してください。</string>
+    <string name="nlibModelsEmpty">モデルが返されませんでした。現在の一覧は変更されません。</string>
+    <string name="nlibModelsNoMatch">検索に一致するモデルがありません。</string>
+    <string name="nlibModelsNotChat">会話用のモデルではありません</string>
+    <string name="nlibModelsFailed">モデル一覧を取得できませんでした。もう一度お試しください。</string>
+    <string name="nlibModelsUnsupported">このプロバイダーではモデルを自動取得できません。</string>
+    <string name="nlibModelsMissingKey">保存されたキーがありません。モデルを取得するには、APIキーを入力し直してください。</string>
+    <string name="nlibModelsRefused">設定ファイルを更新できませんでした。モデル一覧は変更されません。</string>
+    <string name="nlibModelsSavedNotLoaded">モデルは保存されましたが、OpenCodeはまだ読み込んでいません。もう一度お試しください。または「このスマートフォン」からOpenCodeを再起動してください。</string>
+    <string name="nlibModelsRestartFailed">モデルは保存されましたが、OpenCodeは再起動しませんでした。もう一度お試しください。</string>
+    <string name="nlibModelsChecking">モデルを取得しています…</string>
+    <string name="nlibModelsSaving">モデルを保存しています…</string>
+    <string name="nlibModelsRestarting">このスマートフォンでOpenCodeを再起動しています…</string>
+    <string name="nlibModelsRetry">再試行</string>
+    <string name="nlibModelsCancel">キャンセル</string>
 </resources>

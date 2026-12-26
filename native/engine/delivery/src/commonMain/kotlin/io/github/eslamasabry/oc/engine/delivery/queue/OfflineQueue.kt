@@ -17,6 +17,7 @@ import io.github.eslamasabry.oc.core.model.PromptAdmission
 import io.github.eslamasabry.oc.engine.delivery.PromptDelivery
 import io.github.eslamasabry.oc.engine.delivery.port.AutomationPolicy
 import io.github.eslamasabry.oc.engine.delivery.port.DeliveryConnection
+import io.github.eslamasabry.oc.engine.delivery.port.PromptPreflightResult
 import io.github.eslamasabry.oc.engine.delivery.port.SendLink
 import io.github.eslamasabry.oc.engine.delivery.port.hasStatus
 import io.github.eslamasabry.oc.engine.delivery.receipts.CommandReceipt
@@ -165,6 +166,10 @@ public class OfflineQueue(
      * ([connection]); the app-wide owner is shared by every connection, and each attaches its own link.
      */
     private val attached = MutableStateFlow<Map<ProfileId, DeliveryConnection>>(emptyMap())
+
+    /** Delivery-time gates by server (the app's provider-model first-prompt check); empty leaves old behavior. */
+    private val preflights =
+        MutableStateFlow<Map<ProfileId, Pair<Any, suspend () -> PromptPreflightResult>>>(emptyMap())
     private var offlineCounter = 0L
     private var eviction: QueueEviction? = null
     private var flushRevision = 0
@@ -207,6 +212,16 @@ public class OfflineQueue(
     public fun attach(profile: ProfileId, delivery: DeliveryConnection): () -> Unit {
         attached.update { it + (profile to delivery) }
         return { attached.update { now -> if (now[profile] === delivery) now - profile else now } }
+    }
+
+    /** Registers [preflight] for [profile] until the returned detach runs; a replacement gate wins. */
+    public fun attachPreflight(
+        profile: ProfileId,
+        preflight: suspend () -> PromptPreflightResult,
+    ): () -> Unit {
+        val token = Any()
+        preflights.update { it + (profile to (token to preflight)) }
+        return { preflights.update { now -> if (now[profile]?.first === token) now - profile else now } }
     }
 
     /** The live link of [profile]'s own connection, or null when that server has none. */
@@ -816,6 +831,7 @@ public class OfflineQueue(
         val origin: DispatchScope = link.scope
         val profile: ProfileId = origin.profileId
         var sent: Int = 0
+        var gated: Boolean = false
     }
 
     /** One entry of a flush pass; false stops the pass (the server went, or sending stopped being allowed). */
@@ -833,18 +849,32 @@ public class OfflineQueue(
                     changes.withLock {}
                     allowed() && transport !is Outcome.Failed && link.connected
                 }
-        return when {
-            !ready -> false
-            queue().none { it.id == entry.id && !it.dispatched } -> true
-            else ->
-                when (sendOne(link, entry, explicit, allowed)) {
-                    Step.Sent -> {
-                        pass.sent += 1
-                        true
+        if (!ready) return false
+        if (queue().none { it.id == entry.id && !it.dispatched }) return true
+        // A first prompt after a key save rechecks its provider and may restart the server: keep every queued
+        // entry unmarked and let the reconnected server's flush try once more.
+        if (!pass.gated) {
+            pass.gated = true
+            val gate = preflights.value[pass.profile]?.second
+            if (gate != null) {
+                val verdict =
+                    try {
+                        gate()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        PromptPreflightResult.Pass
                     }
-                    Step.Next -> true
-                    Step.Stop -> false
-                }
+                if (verdict == PromptPreflightResult.RetryAfterReconnect) return false
+            }
+        }
+        return when (sendOne(link, entry, explicit, allowed)) {
+            Step.Sent -> {
+                pass.sent += 1
+                true
+            }
+            Step.Next -> true
+            Step.Stop -> false
         }
     }
 

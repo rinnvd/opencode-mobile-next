@@ -1,7 +1,7 @@
 # Provider model discovery on API-key save and first prompt
 
 Date: 2026-12-26
-Status: Design draft awaiting approval
+Status: Approved and implemented on `feat/root-bridge` (implementation notes in the plan)
 
 ## Intent
 

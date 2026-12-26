@@ -54,6 +54,7 @@ class AndroidLibraryHost(
     private val redactor: Redactor,
     private val keptLibrary: io.github.eslamasabry.oc.engine.integrations.catalog.LibraryLastKnown,
     phoneServer: Lazy<PhoneServerSource>,
+    private val appProviderModels: AppProviderModels,
 ) : LibraryHost {
     private val phoneProviders = PhoneCustomProviders(application, stores, dispatchers, phoneServer)
 
@@ -166,6 +167,8 @@ class AndroidLibraryHost(
                             override val location = pinnedLocation
                             override val customProviders =
                                 phoneProviders.host(profile).takeIf { graph.profile.managedOnPhone }
+                            override val providerModels =
+                                phoneProviders.modelsHost(profile).takeIf { graph.profile.managedOnPhone }
                             override val capabilities
                                 get() =
                                     graph.session.capabilities.value.withCustomProviders(customProviders != null)
@@ -184,6 +187,7 @@ class AndroidLibraryHost(
                 CoroutineScope(appScope.coroutineContext + dispatchers.main),
                 clock,
                 keptLibrary,
+                providerModels = { profileId -> appProviderModels.portFor(profileId) },
             )
             .also {
                 it.retain()
@@ -377,7 +381,7 @@ class AndroidLibraryHost(
  * catalog lacks is declared there by the fixed [CustomProviderScript] (the declaration on stdin) and loaded through the
  * phone server's one restart path. Null for every other server: OpenCode 2 has no settings-write endpoint.
  */
-private class PhoneCustomProviders(
+internal class PhoneCustomProviders(
     private val application: Application,
     private val stores: PreviewStores,
     private val dispatchers: AppDispatchers,
@@ -449,10 +453,64 @@ private class PhoneCustomProviders(
                         }
                     }
 
-                override suspend fun restart(): Outcome<Unit> =
-                    if (runsHere(profile)) phoneServer.value.restart()
-                    else Failure.Unavailable(FeatureId("restartPhoneServer")).failed()
+                override suspend fun restart(): Outcome<Unit> = restartPhone(profile)
             }
+
+    /** The writer of `providers.<id>.models` in this phone's own settings file; null off this phone. */
+    fun modelsHost(profile: ProfileId): ProviderModelsHost? =
+        if (!runsHere(profile)) null
+        else
+            object : ProviderModelsHost {
+                override suspend fun readModels(id: String): Outcome<Pair<Int, String>> =
+                    withContext(dispatchers.io) {
+                        attempt({ Failure.Runtime(RuntimeProblem.Generic) }) {
+                            val linux = BuiltinLinux.get(application)
+                            if (!runsHere(profile) || !linux.installed)
+                                ProviderModelsWrite.NotSetUp.code to ""
+                            else {
+                                val run =
+                                    linux.run(
+                                        ProviderModelsScript.script(),
+                                        CUSTOM_PROVIDER_WRITE_SECONDS,
+                                        logOutput = false,
+                                        stdin = ProviderModelsScript.readInput(id),
+                                    )
+                                if (run.output.length > CUSTOM_PROVIDER_READ_LIMIT)
+                                    ProviderModelsWrite.Failed.code to ""
+                                else run.exitCode to run.output
+                            }
+                        }
+                    }
+
+                override suspend fun setModels(input: String): Outcome<Int> =
+                    writeModels(profile, input)
+
+                override suspend fun restoreModels(input: String): Outcome<Int> =
+                    writeModels(profile, input)
+
+                override suspend fun restart(): Outcome<Unit> = restartPhone(profile)
+            }
+
+    private suspend fun writeModels(profile: ProfileId, input: String): Outcome<Int> =
+        withContext(dispatchers.io) {
+            attempt({ Failure.Runtime(RuntimeProblem.Generic) }) {
+                val linux = BuiltinLinux.get(application)
+                if (!runsHere(profile) || !linux.installed) ProviderModelsWrite.NotSetUp.code
+                else
+                    linux
+                        .run(
+                            ProviderModelsScript.script(),
+                            CUSTOM_PROVIDER_WRITE_SECONDS,
+                            logOutput = false,
+                            stdin = input,
+                        )
+                        .exitCode
+            }
+        }
+
+    private suspend fun restartPhone(profile: ProfileId): Outcome<Unit> =
+        if (runsHere(profile)) phoneServer.value.restart()
+        else Failure.Unavailable(FeatureId("restartPhoneServer")).failed()
 }
 
 /** The settings write reads and replaces one small file; a minute covers a slow phone. */

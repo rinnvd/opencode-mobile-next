@@ -200,4 +200,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">Повторите попытку или запустите OpenCode в разделе «Этот телефон». Пока OpenCode не перезапустится, он остаётся в списке.</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$s удалён, но OpenCode всё ещё показывает его</string>
     <string name="nlibCustomRemoveNotGoneBody">Перезапустите OpenCode ещё раз. Если он всё ещё в списке, откройте «Подробности».</string>
+    <string name="nlibModelsTitle">Выбрать модели</string>
+    <string name="nlibModelsRefresh">Обновить модели</string>
+    <string name="nlibModelsRefreshHint">Снова получить список моделей этого провайдера</string>
+    <string name="nlibModelsReplaceNote">Выберите модели перед регистрацией. Сохранение заменяет весь список моделей этого провайдера.</string>
+    <string name="nlibModelsSearch">Поиск моделей</string>
+    <string name="nlibModelsSelectAll">Выбрать все</string>
+    <string name="nlibModelsClear">Очистить выбор</string>
+    <string name="nlibModelsSave">Сохранить модели</string>
+    <string name="nlibModelsPickOne">Выберите хотя бы одну модель.</string>
+    <string name="nlibModelsEmpty">Модели не были возвращены. Текущий список остался прежним.</string>
+    <string name="nlibModelsNoMatch">Нет моделей, соответствующих запросу.</string>
+    <string name="nlibModelsNotChat">Не модель чата</string>
+    <string name="nlibModelsFailed">Не удалось получить список моделей. Повторите попытку.</string>
+    <string name="nlibModelsUnsupported">Модели нельзя получить автоматически для этого провайдера.</string>
+    <string name="nlibModelsMissingKey">Сохранённый ключ отсутствует. Введите ключ API снова, чтобы получить модели.</string>
+    <string name="nlibModelsRefused">Не удалось обновить файл настроек. Список моделей остался прежним.</string>
+    <string name="nlibModelsSavedNotLoaded">Модели сохранены, но OpenCode ещё не загрузил их. Повторите попытку или перезапустите OpenCode на этом телефоне.</string>
+    <string name="nlibModelsRestartFailed">Модели сохранены, но OpenCode не перезапустился. Повторите попытку.</string>
+    <string name="nlibModelsChecking">Получение моделей…</string>
+    <string name="nlibModelsSaving">Сохранение моделей…</string>
+    <string name="nlibModelsRestarting">Перезапуск OpenCode на этом телефоне…</string>
+    <string name="nlibModelsRetry">Повторить</string>
+    <string name="nlibModelsCancel">Отмена</string>
 </resources>

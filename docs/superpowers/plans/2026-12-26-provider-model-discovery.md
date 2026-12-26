@@ -520,3 +520,23 @@ Files:
 - Restore snapshot is kept encrypted because model options could contain headers.
 - Preflight returns `RetryAfterReconnect` after any config write + restart so the pending prompt is queued
   and delivered exactly once on the new connection.
+
+## Implementation notes (2026-12-26)
+
+- Tasks 1–12 are implemented on `feat/root-bridge`; the implementation follows the task notes above except
+  where noted here.
+- Task 11 chat prep notice: intentionally omitted to keep the chat surface minimal. The settings picker
+  already names every stage it owns ("Checking models", "Saving models", "Restarting the server") and the
+  provider sheet carries the "Refresh models" action; the silent first-prompt refresh reports failures
+  through the existing coordinator notice flow and never blocks or duplicates the prompt because delivery
+  queues it for the reconnected server. `ProviderModelCoordinator.notice` remains the `StateFlow` a future
+  chat notice can collect without engine changes.
+- Discovery HTTP uses the same trust gate as every other client: `cleartextPermitted` is set only for an
+  explicit `http` origin and `TrustEnforcement` still refuses cleartext to public hosts, so only loopback,
+  private-LAN, link-local and tailnet addresses can use HTTP.
+- Cleanup failure: when the guarded writer refuses a restore or the cleanup call throws, the managed list
+  and encrypted prior snapshot stay pending for a later retry and `LibrarySession` surfaces
+  `LibraryNotice.Failed`.
+- Task 7/12 flow coverage lives in `LibraryProviderModelsTest` (session + fake `ProviderModelsPort`) and
+  `ModelPickerFlowTest` (picker state mapping); the coordinator's restart/readiness path is not
+  ViewModel-tested because this environment has no Compose/Android test runtime.

@@ -674,6 +674,7 @@ private fun LibrarySheetBody(sheet: LibrarySheet, state: LibraryUi, actions: Lib
             LibrarySheet.Registry -> LibraryRegistrySheet(state, actions)
             LibrarySheet.AddProvider -> CustomProviderSheet(state, actions)
             is LibrarySheet.EditProvider -> EditProviderSheet(sheet, state, actions)
+            is LibrarySheet.ModelPicker -> ModelPickerSheet(sheet.provider, state, actions)
             is LibrarySheet.RegistryNode ->
                 KitSheet(
                     true,
@@ -988,6 +989,14 @@ private fun ProviderSheet(provider: IntegrationInfo, state: LibraryUi, actions: 
     val stranded = appWritten && state.inventory.providers.none { it.id == current.id }
     val hasCredentials =
         current.connections.any { it.type == "credential" && !it.id.isNullOrEmpty() }
+    val catalogProvider =
+        state.inventory.catalog?.providers?.firstOrNull {
+            it.id == current.id || it.integrationId == current.id
+        }
+    val canRefreshModels =
+        current.id in state.inventory.modelKeys &&
+            catalogProvider != null &&
+            modelProviderEndpoint(catalogProvider).refusal == null
     KitSheet(
         true,
         { actions.show(null) },
@@ -1067,7 +1076,7 @@ private fun ProviderSheet(provider: IntegrationInfo, state: LibraryUi, actions: 
                 commandSupported = state.inventory.capabilities?.integrationCommandAuth == true,
             )
         if (methods.isEmpty() && declared == null) KitText(stringResource(Res.string.nlibServerManaged))
-        if (methods.isNotEmpty() || appWritten)
+        if (methods.isNotEmpty() || appWritten || canRefreshModels)
             KitRowGroup {
                 methods.forEach { method ->
                     KitRow(
@@ -1094,6 +1103,13 @@ private fun ProviderSheet(provider: IntegrationInfo, state: LibraryUi, actions: 
                         supporting = stringResource(Res.string.nlibCustomEditHint),
                         trailing = KitRowTrailing.Chevron,
                         onClick = { actions.show(LibrarySheet.EditProvider(current.id)) },
+                    )
+                if (canRefreshModels)
+                    KitRow(
+                        stringResource(Res.string.nlibModelsRefresh),
+                        supporting = stringResource(Res.string.nlibModelsRefreshHint),
+                        trailing = KitRowTrailing.Chevron,
+                        onClick = { actions.refreshModels(current) },
                     )
             }
         current.connections.forEach { connection ->
@@ -1686,6 +1702,163 @@ private fun tabLabel(tab: LibraryTab): String =
             LibraryTab.Mcp -> Res.string.nlibMcp
         }
     )
+
+/** Names a model-picker notice in words; technical reasons never carry keys or response bodies. */
+@Composable
+private fun modelPickerNoticeText(notice: ModelPickerNotice): String =
+    stringResource(
+        when (notice) {
+            ModelPickerNotice.Unsupported -> Res.string.nlibModelsUnsupported
+            ModelPickerNotice.Failed -> Res.string.nlibModelsFailed
+            ModelPickerNotice.MissingKey -> Res.string.nlibModelsMissingKey
+            ModelPickerNotice.SavedNotLoaded -> Res.string.nlibModelsSavedNotLoaded
+            ModelPickerNotice.RestartFailed -> Res.string.nlibModelsRestartFailed
+            ModelPickerNotice.Refused -> Res.string.nlibModelsRefused
+        }
+    )
+
+/** Searchable multi-select over the ids a provider's `/models` API returned; Save writes the whole list. */
+@Composable
+private fun ModelPickerSheet(provider: IntegrationInfo, state: LibraryUi, actions: LibraryActions) {
+    val picker = state.modelPicker
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString().trim()
+    val searchable = picker.phase == ModelPickerPhase.Candidates || picker.phase == ModelPickerPhase.Saving
+    val saving = picker.phase == ModelPickerPhase.Saving
+    val visible =
+        remember(picker.models, query, searchable) {
+            if (!searchable) emptyList()
+            else if (query.isEmpty()) picker.models
+            else picker.models.filter { it.id.contains(query, ignoreCase = true) }
+        }
+    val canRetry =
+        picker.notice != null &&
+            picker.notice != ModelPickerNotice.Unsupported &&
+            picker.notice != ModelPickerNotice.MissingKey &&
+            picker.notice != ModelPickerNotice.SavedNotLoaded &&
+            picker.notice != ModelPickerNotice.RestartFailed &&
+            picker.notice != ModelPickerNotice.Refused
+    KitSheet(
+        true,
+        { if (!saving) actions.show(null) },
+        stringResource(Res.string.nlibModelsTitle),
+        subtitle = provider.name,
+        dismissible = !saving,
+        primary =
+            when {
+                picker.phase == ModelPickerPhase.Candidates && picker.models.isNotEmpty() ->
+                    KitAction(
+                        stringResource(Res.string.nlibModelsSave),
+                        actions::saveModels,
+                        enabled =
+                            if (picker.selected.isEmpty())
+                                KitEnabled.Disabled(stringResource(Res.string.nlibModelsPickOne))
+                            else KitEnabled.Enabled,
+                    )
+                picker.phase == ModelPickerPhase.Failed && canRetry ->
+                    KitAction(stringResource(Res.string.nlibModelsRetry), actions::retryModels)
+                else -> null
+            },
+        secondary =
+            if (saving) null
+            else KitAction(stringResource(Res.string.nlibModelsCancel), { actions.show(null) }),
+    ) {
+        when (picker.phase) {
+            ModelPickerPhase.Loading ->
+                KitStateView(
+                    KitStateKind.Loading,
+                    stringResource(Res.string.nlibModelsChecking),
+                    size = KitStateSize.Inline,
+                )
+            ModelPickerPhase.Failed -> {
+                picker.notice?.let {
+                    KitNotice(
+                        modelPickerNoticeText(it),
+                        tone =
+                            if (
+                                it == ModelPickerNotice.Unsupported ||
+                                    it == ModelPickerNotice.MissingKey
+                            )
+                                StatusTone.Neutral
+                            else StatusTone.Failure,
+                    )
+                }
+            }
+            ModelPickerPhase.Candidates, ModelPickerPhase.Saving -> {
+                if (saving) {
+                    KitStateView(
+                        KitStateKind.Working,
+                        stringResource(Res.string.nlibModelsSaving),
+                        body = stringResource(Res.string.nlibModelsRestarting),
+                        size = KitStateSize.Inline,
+                    )
+                } else {
+                    picker.notice?.let {
+                        KitNotice(
+                            modelPickerNoticeText(it),
+                            tone = StatusTone.Failure,
+                        )
+                    }
+                    KitText(
+                        stringResource(Res.string.nlibModelsReplaceNote),
+                        role = TypeRole.Secondary,
+                        tone = TextTone.Secondary,
+                    )
+                    if (picker.models.isEmpty()) {
+                        KitStateView(
+                            KitStateKind.Empty,
+                            stringResource(Res.string.nlibModelsEmpty),
+                            size = KitStateSize.Inline,
+                        )
+                    } else {
+                        KitField(
+                            queryState,
+                            stringResource(Res.string.nlibModelsSearch),
+                            Modifier.testTag("model-picker-search"),
+                            placeholder = stringResource(Res.string.nlibModelsSearch),
+                        )
+                        KitRowGroup {
+                            KitRow(
+                                stringResource(Res.string.nlibModelsSelectAll),
+                                enabled = visible.isNotEmpty() &&
+                                    visible.any { it.id !in picker.selected },
+                                onClick = { actions.selectModels(visible.map { it.id }) },
+                            )
+                            KitRow(
+                                stringResource(Res.string.nlibModelsClear),
+                                enabled = picker.selected.isNotEmpty(),
+                                onClick = actions::clearModels,
+                            )
+                        }
+                        if (visible.isEmpty()) {
+                            KitStateView(
+                                KitStateKind.Empty,
+                                stringResource(Res.string.nlibModelsNoMatch),
+                                size = KitStateSize.Inline,
+                            )
+                        } else {
+                            KitChoiceListMulti(
+                                choices =
+                                    visible.map { model ->
+                                        KitChoice(
+                                            value = model.id,
+                                            title = model.id,
+                                            supporting =
+                                                if (model.chat) null
+                                                else stringResource(Res.string.nlibModelsNotChat),
+                                        )
+                                    },
+                                selected = picker.selected,
+                                semanticsLabel = stringResource(Res.string.nlibModelsTitle),
+                                onChange = actions::setModelSelection,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun noticeLabel(notice: LibraryNotice): String =

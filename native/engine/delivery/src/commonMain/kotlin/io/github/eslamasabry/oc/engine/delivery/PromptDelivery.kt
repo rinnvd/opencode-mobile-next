@@ -23,6 +23,7 @@ import io.github.eslamasabry.oc.core.model.PromptAttachment
 import io.github.eslamasabry.oc.core.model.StopResult
 import io.github.eslamasabry.oc.engine.delivery.port.ConversationFacts
 import io.github.eslamasabry.oc.engine.delivery.port.DeliveryConnection
+import io.github.eslamasabry.oc.engine.delivery.port.PromptPreflightResult
 import io.github.eslamasabry.oc.engine.delivery.port.SendLink
 import io.github.eslamasabry.oc.engine.delivery.port.StopMemory
 import io.github.eslamasabry.oc.engine.delivery.port.nothingSent
@@ -46,6 +47,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -252,6 +254,7 @@ public class PromptDelivery(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val reporting: Reporting = NoReporting,
+    private val preflight: suspend () -> PromptPreflightResult = { PromptPreflightResult.Pass },
 ) {
     private val log = AppLog.tagged("delivery")
     private val mutablePending = MutableStateFlow<ImmutableList<PendingSend>>(persistentListOf())
@@ -456,6 +459,59 @@ public class PromptDelivery(
         return localId.ok()
     }
 
+    /** Keeps a prompt whose gate restarted the server: no request, no receipt, queued for the next connection. */
+    private suspend fun queueAfterReconnect(
+        bubble: PendingSend,
+        request: SendRequest,
+        putBack: Boolean,
+    ) {
+        val ref = bubble.ref
+        var entryId: String? = null
+        val queued =
+            queue.queueNew { id, now ->
+                entryId = id
+                entryFor(id, request, now, dispatchedAt = null)
+            }
+        when (queued) {
+            is Outcome.Failed ->
+                failed(bubble, request, putBack, queued.failure, left = false)
+            is Outcome.Ok ->
+                when (queued.value) {
+                    null -> {
+                        bubble.reviewId?.let {
+                            queue.finishOnline(it, dispatched = false, accepted = false, error = null)
+                        }
+                        forgetResolvedReviews()
+                        removeBubble(bubble.localId)
+                        clearLocalTurn(ref)
+                        jobs -= bubble.localId
+                        stopAfterDispatch -= bubble.localId
+                        HealthFlow().sendResult("queued")
+                        val id = entryId ?: return
+                        emit { SendOutcome.Queued(it, ref, id) }
+                    }
+                    QueueRefusal.Closed ->
+                        failed(
+                            bubble,
+                            request,
+                            putBack,
+                            Failure.Refused(RefusalReason.ProfileClosing),
+                            left = false,
+                        )
+                    QueueRefusal.TooLarge,
+                    QueueRefusal.NoRoom,
+                    QueueRefusal.DuplicateId ->
+                        failed(
+                            bubble,
+                            request,
+                            putBack,
+                            Failure.Refused(RefusalReason.OfflineQueueFull),
+                            left = false,
+                        )
+                }
+        }
+    }
+
     private suspend fun dispatch(
         link: SendLink,
         origin: DispatchScope,
@@ -464,6 +520,20 @@ public class PromptDelivery(
         putBack: Boolean,
     ) {
         val ref = bubble.ref
+        // 6b. First-prompt gate: before any transport, selection or prompt bytes, let the app recheck a newly saved
+        // key's model list. A restart keeps this prompt queued for the next connection, once, with no receipt.
+        val gate =
+            try {
+                preflight()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                PromptPreflightResult.Pass
+            }
+        if (gate == PromptPreflightResult.RetryAfterReconnect) {
+            if (mutablePending.value.none { it.localId == bubble.localId }) return
+            return queueAfterReconnect(bubble, request, putBack)
+        }
         // 7. Transport, then the epoch: a changed connection dispatches to neither server, and the
         // session's model is never mutated before both hold. Issue 174: a transport that never comes back ends the
         // wait (nothing left the phone: the words come back with Try again), never a bubble Sending for good.

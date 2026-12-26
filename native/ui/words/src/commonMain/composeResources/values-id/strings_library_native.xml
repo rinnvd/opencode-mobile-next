@@ -197,4 +197,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">Coba lagi, atau mulai OpenCode dari Ponsel ini. Penyedia tetap ada di daftar sampai OpenCode dimulai ulang.</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$s dihapus, tetapi OpenCode masih mencantumkannya</string>
     <string name="nlibCustomRemoveNotGoneBody">Mulai ulang OpenCode sekali lagi. Jika masih tercantum setelah itu, buka Detail.</string>
+    <string name="nlibModelsTitle">Pilih model</string>
+    <string name="nlibModelsRefresh">Muat ulang model</string>
+    <string name="nlibModelsRefreshHint">Ambil daftar model penyedia ini lagi</string>
+    <string name="nlibModelsReplaceNote">Pilih model sebelum didaftarkan. Menyimpan mengganti seluruh daftar model penyedia ini.</string>
+    <string name="nlibModelsSearch">Cari model</string>
+    <string name="nlibModelsSelectAll">Pilih semua</string>
+    <string name="nlibModelsClear">Hapus pilihan</string>
+    <string name="nlibModelsSave">Simpan model</string>
+    <string name="nlibModelsPickOne">Pilih setidaknya satu model.</string>
+    <string name="nlibModelsEmpty">Tidak ada model yang dikembalikan. Daftar saat ini tidak berubah.</string>
+    <string name="nlibModelsNoMatch">Tidak ada model yang cocok dengan pencarian Anda.</string>
+    <string name="nlibModelsNotChat">Bukan model percakapan</string>
+    <string name="nlibModelsFailed">Tidak dapat mengambil daftar model. Coba lagi.</string>
+    <string name="nlibModelsUnsupported">Model tidak dapat diambil otomatis untuk penyedia ini.</string>
+    <string name="nlibModelsMissingKey">Kunci tersimpan tidak ada. Masukkan kunci API lagi untuk mengambil model.</string>
+    <string name="nlibModelsRefused">File pengaturan tidak dapat diperbarui. Daftar model tidak berubah.</string>
+    <string name="nlibModelsSavedNotLoaded">Model disimpan, tetapi OpenCode belum memuatnya. Coba lagi atau mulai ulang OpenCode dari Ponsel ini.</string>
+    <string name="nlibModelsRestartFailed">Model disimpan, tetapi OpenCode tidak dimulai ulang. Coba lagi.</string>
+    <string name="nlibModelsChecking">Mengambil model…</string>
+    <string name="nlibModelsSaving">Menyimpan model…</string>
+    <string name="nlibModelsRestarting">Memulai ulang OpenCode di ponsel ini…</string>
+    <string name="nlibModelsRetry">Coba lagi</string>
+    <string name="nlibModelsCancel">Batal</string>
 </resources>

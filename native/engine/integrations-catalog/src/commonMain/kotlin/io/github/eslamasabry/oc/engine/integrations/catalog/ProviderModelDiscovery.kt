@@ -273,3 +273,25 @@ public interface ModelDiscoveryHttp {
     /** `GET {baseUrl}/models` with the key; the key travels only in the Authorization header. */
     public suspend fun models(baseUrl: String, key: String): ModelFetch
 }
+
+/** The refusal for an HTTP status of `GET /models`, or null when the body may be read. Redirects are never followed. */
+public fun modelFetchStatus(status: Int): ModelFetchRefusal? =
+    when {
+        status in 200..299 -> null
+        status in 300..399 -> ModelFetchRefusal.Redirected
+        status == 401 -> ModelFetchRefusal.Unauthorized
+        status == 403 -> ModelFetchRefusal.Forbidden
+        status == 404 -> ModelFetchRefusal.NotFound
+        status == 429 -> ModelFetchRefusal.RateLimited
+        status in 500..599 -> ModelFetchRefusal.Server
+        else -> ModelFetchRefusal.BadReply
+    }
+
+/**
+ * True for the failures worth one later retry at the first prompt (network, server, rate limit). Auth, bad reply,
+ * size, redirect and address refusals are permanent and clear the pending flag at once.
+ */
+public fun ModelFetchRefusal.isTransient(): Boolean =
+    this == ModelFetchRefusal.Network ||
+        this == ModelFetchRefusal.Server ||
+        this == ModelFetchRefusal.RateLimited

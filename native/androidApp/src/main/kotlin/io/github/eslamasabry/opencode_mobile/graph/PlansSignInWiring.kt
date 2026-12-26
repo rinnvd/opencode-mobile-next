@@ -45,6 +45,7 @@ class AndroidPlanSignInPort(
     private val phone: PhoneAgents,
     private val nav: AppNavigator,
     private val application: Application,
+    private val appProviderModels: AppProviderModels,
 ) : PlanSignInPort {
     private data class Selected(
         val profile: LoadedProfile,
@@ -185,7 +186,15 @@ class AndroidPlanSignInPort(
         connectionId: String,
         integrationId: String,
         key: String,
-    ): Outcome<Unit> = inSource(connectionId) { it.connectIntegrationKey(integrationId, key) }
+    ): Outcome<Unit> {
+        val profile = selected[connectionId]?.profile?.id
+        val result = inSource(connectionId) { it.connectIntegrationKey(integrationId, key) }
+        // A saved key on this phone's own server also arms the provider's first-prompt model recheck. The copy and
+        // discovery run off the sign-in answer; a failure leaves sign-in exactly as it was before this feature.
+        if (result is Outcome.Ok && profile != null)
+            appProviderModels.onKeyConnectedLater(profile, integrationId, key)
+        return result
+    }
 
     override suspend fun startOAuth(
         connectionId: String,

@@ -199,4 +199,27 @@
     <string name="nlibCustomRemoveRestartFailedBody">Tente de novo ou inicie o OpenCode em Este celular. Ele continua na lista até o OpenCode reiniciar.</string>
     <string name="nlibCustomRemoveNotGoneTitle">%1$s foi removido, mas o OpenCode ainda o lista</string>
     <string name="nlibCustomRemoveNotGoneBody">Reinicie o OpenCode de novo. Se ele ainda aparecer depois, abra Detalhes.</string>
+    <string name="nlibModelsTitle">Escolher modelos</string>
+    <string name="nlibModelsRefresh">Atualizar modelos</string>
+    <string name="nlibModelsRefreshHint">Buscar novamente a lista de modelos deste provedor</string>
+    <string name="nlibModelsReplaceNote">Escolha os modelos antes de registrá-los. Salvar substitui toda a lista de modelos deste provedor.</string>
+    <string name="nlibModelsSearch">Pesquisar modelos</string>
+    <string name="nlibModelsSelectAll">Selecionar tudo</string>
+    <string name="nlibModelsClear">Limpar seleção</string>
+    <string name="nlibModelsSave">Salvar modelos</string>
+    <string name="nlibModelsPickOne">Selecione pelo menos um modelo.</string>
+    <string name="nlibModelsEmpty">Nenhum modelo foi retornado. A lista atual permanece inalterada.</string>
+    <string name="nlibModelsNoMatch">Nenhum modelo corresponde à sua pesquisa.</string>
+    <string name="nlibModelsNotChat">Não é um modelo de conversa</string>
+    <string name="nlibModelsFailed">Não foi possível buscar a lista de modelos. Tente novamente.</string>
+    <string name="nlibModelsUnsupported">Não é possível buscar modelos automaticamente para este provedor.</string>
+    <string name="nlibModelsMissingKey">A chave salva está ausente. Insira a chave de API novamente para buscar modelos.</string>
+    <string name="nlibModelsRefused">Não foi possível atualizar o arquivo de configurações. A lista de modelos permanece inalterada.</string>
+    <string name="nlibModelsSavedNotLoaded">Modelos salvos, mas o OpenCode ainda não os carregou. Tente novamente ou reinicie o OpenCode em Este celular.</string>
+    <string name="nlibModelsRestartFailed">Modelos salvos, mas o OpenCode não reiniciou. Tente novamente.</string>
+    <string name="nlibModelsChecking">Buscando modelos…</string>
+    <string name="nlibModelsSaving">Salvando modelos…</string>
+    <string name="nlibModelsRestarting">Reiniciando o OpenCode neste celular…</string>
+    <string name="nlibModelsRetry">Tentar novamente</string>
+    <string name="nlibModelsCancel">Cancelar</string>
 </resources>

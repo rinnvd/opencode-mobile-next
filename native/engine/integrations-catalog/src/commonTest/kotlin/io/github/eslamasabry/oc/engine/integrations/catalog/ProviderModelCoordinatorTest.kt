@@ -337,6 +337,22 @@ class ProviderModelCoordinatorTest {
     }
 
     @Test
+    fun `first prompt permanent refusal clears pending at once and keeps the list`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("m1"))
+        f.host.sets.clear()
+        val restarts = f.host.restarts
+        f.http.answer = ModelFetch.Refused(ModelFetchRefusal.Unauthorized)
+        assertEquals(ProviderPromptRefresh.Proceed, f.coordinator.beforePrompt())
+        assertFalse(f.store.managed.getValue("box").pendingFirstPrompt)
+        assertEquals(listOf("m1"), f.store.managed.getValue("box").models)
+        assertEquals(ProviderModelNoticeKind.CouldNotCheckModels, f.coordinator.notice.value?.kind)
+        assertTrue(f.host.sets.isEmpty())
+        assertEquals(restarts, f.host.restarts)
+    }
+
+    @Test
     fun `first prompt stops on a hand-managed settings file and on an unsupported provider`() = runTest {
         val f = fixture()
         f.coordinator.connect("box", "sk-secret")

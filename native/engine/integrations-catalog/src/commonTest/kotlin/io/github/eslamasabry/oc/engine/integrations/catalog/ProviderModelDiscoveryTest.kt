@@ -181,4 +181,17 @@ class ProviderModelDiscoveryTest {
         assertEquals(prior, parsePriorModels(encodePriorModels(prior)))
         assertNotNull(parsePriorModels(encodePriorModels(prior))["box"]?.modelsJson)
     }
+
+    @Test
+    fun `model fetch status maps answers and never accepts a redirect`() {
+        assertNull(modelFetchStatus(200))
+        assertEquals(ModelFetchRefusal.Redirected, modelFetchStatus(301))
+        assertEquals(ModelFetchRefusal.Redirected, modelFetchStatus(302))
+        assertEquals(ModelFetchRefusal.Unauthorized, modelFetchStatus(401))
+        assertEquals(ModelFetchRefusal.Forbidden, modelFetchStatus(403))
+        assertEquals(ModelFetchRefusal.NotFound, modelFetchStatus(404))
+        assertEquals(ModelFetchRefusal.RateLimited, modelFetchStatus(429))
+        assertEquals(ModelFetchRefusal.Server, modelFetchStatus(503))
+        assertEquals(ModelFetchRefusal.BadReply, modelFetchStatus(418))
+    }
 }
