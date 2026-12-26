@@ -81,17 +81,29 @@ class CustomProviderTest {
         assertEquals(listOf(CustomProviderProblem.AddressInvalid), problems(address = "http://h/v1#x"))
         assertEquals(listOf(CustomProviderProblem.AddressHasCredentials), problems(address = "https://me:pw@h/v1"))
         assertEquals(listOf(CustomProviderProblem.AddressHasCredentials), problems(address = "https://token@h/v1"))
-        assertEquals(listOf(CustomProviderProblem.ModelsMissing), problems(models = " \n "))
+        // The add form no longer asks for model ids: discovery fills the list after the key is saved.
+        assertNull(problems(models = " \n "))
         assertEquals(listOf(CustomProviderProblem.ModelInvalid), problems(models = "llama 3"))
         assertEquals(listOf(CustomProviderProblem.ModelInvalid), problems(models = "model#fast"))
         assertEquals(
             listOf(CustomProviderProblem.TooManyModels),
             problems(models = (1..65).joinToString("\n") { "m$it" }),
         )
-        // Every field at once: one problem each, nothing declared.
+        // Every remaining field at once: one problem each, nothing declared.
         val all = CustomProviderDraft("", "", "", "")
-        assertEquals(4, all.problems(emptySet()).map { it.field }.distinct().size)
+        assertEquals(3, all.problems(emptySet()).map { it.field }.distinct().size)
         assertNull(all.declaration(emptySet()))
+    }
+
+    @Test
+    fun `PR142-02b an add draft with no model ids declares an empty models object for discovery`() {
+        val draft = CustomProviderDraft("My box", "my-box", "https://llm.example.com/v1", "")
+        assertTrue(draft.problems(emptySet()).isEmpty())
+        val declaration = draft.declaration(emptySet())!!
+        val block = declaration.block
+        assertEquals(setOf("name", "package", "settings", "models"), block.keys)
+        assertEquals(CUSTOM_PROVIDER_PACKAGE, block.getValue("package").jsonPrimitive.content)
+        assertTrue(block.getValue("models").jsonObject.isEmpty())
     }
 
     @Test

@@ -39,8 +39,6 @@ import io.github.eslamasabry.oc.ui.words.res.nlibCustomIdMissing
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomIdTaken
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomIntro
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomModelInvalid
-import io.github.eslamasabry.oc.ui.words.res.nlibCustomModels
-import io.github.eslamasabry.oc.ui.words.res.nlibCustomModelsHelper
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomModelsMissing
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomModelsTooMany
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomName
@@ -72,7 +70,6 @@ internal fun CustomProviderSheet(state: LibraryUi, actions: LibraryActions) {
             name = rememberTextFieldState(),
             id = rememberTextFieldState(),
             address = rememberTextFieldState(),
-            models = rememberTextFieldState(),
         )
     val ui = state.customProvider
     when {
@@ -118,23 +115,26 @@ private fun replaceSpec(ui: CustomProviderUi): KitConfirmSpec =
         cancelLabel = stringResource(Res.string.kitConfirmKeepEditing),
     )
 
-/** The four fields; they outlive a refused save, so nothing typed is lost. */
+/**
+ * The three fields; they outlive a refused save, so nothing typed is lost. Models are not typed: discovery fills
+ * them from the provider's `/models` endpoint after the key is saved. [draft] keeps the models argument so the edit
+ * form can pass through the list the settings file already holds.
+ */
 internal class CustomProviderFields(
     val name: TextFieldState,
     val id: TextFieldState,
     val address: TextFieldState,
-    val models: TextFieldState,
 ) {
-    fun draft(): CustomProviderDraft =
+    fun draft(models: String = ""): CustomProviderDraft =
         CustomProviderDraft(
             name = name.text.toString(),
             id = id.text.toString(),
             address = address.text.toString(),
-            models = models.text.toString(),
+            models = models,
         )
 
     val typed: Boolean
-        get() = listOf(name, id, address, models).any { it.text.isNotBlank() }
+        get() = listOf(name, id, address).any { it.text.isNotBlank() }
 }
 
 @Composable
@@ -181,14 +181,6 @@ private fun CustomProviderForm(
             kind = KitFieldKind.Url,
             helper = stringResource(Res.string.nlibCustomAddressHelper),
             error = problemWords(ui.problem(CustomProviderField.Address)),
-        )
-        KitField(
-            fields.models,
-            stringResource(Res.string.nlibCustomModels),
-            Modifier.testTag("custom-provider-models"),
-            kind = KitFieldKind.Multiline,
-            helper = stringResource(Res.string.nlibCustomModelsHelper),
-            error = problemWords(ui.problem(CustomProviderField.Models)),
         )
     }
 }

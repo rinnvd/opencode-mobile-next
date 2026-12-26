@@ -131,13 +131,14 @@ class CustomProviderSheetUiTest {
         shows(page())
         onNodeWithText("Enter a name.").assertDoesNotExist()
         onNodeWithText("Add at least one model ID.").assertDoesNotExist()
+        onNodeWithText("Model IDs, one per line").assertDoesNotExist()
+        onNode(field("custom-provider-models")).assertDoesNotExist()
         onNode(field("custom-provider-name")).performTextInput("My box")
         onNode(field("custom-provider-id")).performTextInput("my-box")
         onNode(field("custom-provider-address")).performTextInput("http://models.example.net:8080/v1")
-        onNode(field("custom-provider-models")).performTextInput("llama-3")
         onNodeWithText("Save provider").performClick()
         assertEquals(
-            CustomProviderDraft("My box", "my-box", "http://models.example.net:8080/v1", "llama-3"),
+            CustomProviderDraft("My box", "my-box", "http://models.example.net:8080/v1", ""),
             calls.single { it.first == "addProvider" }.second.single(),
         )
     }
@@ -149,13 +150,11 @@ class CustomProviderSheetUiTest {
                 CustomProviderProblem.NameMissing,
                 CustomProviderProblem.IdTaken,
                 CustomProviderProblem.AddressHasCredentials,
-                CustomProviderProblem.ModelInvalid,
             )
         shows(page(custom = CustomProviderUi(problems = problems.toImmutableList())))
         onNodeWithText("Enter a name.").assertExists()
         onNodeWithText("This server already has a provider with this ID. Choose another one.").assertExists()
         onNodeWithText("Leave the user name and password out of the address", substring = true).assertExists()
-        onNodeWithText("Model IDs can’t contain spaces or #. Put one ID on each line.").assertExists()
     }
 
     @Test

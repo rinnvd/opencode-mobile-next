@@ -160,7 +160,7 @@
         <item quantity="other">%1$d個のモデル: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">プロバイダーを編集</string>
-    <string name="nlibCustomEditHint">名前、アドレス、モデル</string>
+    <string name="nlibCustomEditHint">名前とアドレス</string>
     <string name="nlibCustomIdFixed">変更できません。会話と既定の設定がこのIDを使っています。別のIDにするには、このプロバイダーを削除してから追加し直してください。</string>
     <string name="nlibCustomEditSavedBody">このスマートフォンのOpenCodeは、再起動時に変更を読み込みます。実行中の返信は停止します。</string>
     <string name="nlibCustomEditDoneTitle">%1$sを更新しました</string>
@@ -182,7 +182,7 @@
     <string name="nlibCustomRemovedBody">キーとOpenCodeの設定内の項目がなくなりました。このスマートフォンのOpenCodeは再起動しました。</string>
     <string name="nlibCustomReplaceQuestion">%1$sを置き換えますか？</string>
     <string name="nlibCustomReplaceBody">このスマートフォンのOpenCodeには、このアプリから追加したID「%1$s」のプロバイダーがすでにあります。</string>
-    <string name="nlibCustomReplaceModels">アドレスとモデルが、入力した内容になります。</string>
+    <string name="nlibCustomReplaceModels">名前とアドレスが、入力した内容になります。</string>
     <string name="nlibCustomReplaceKey">キーはそのまま残ります。</string>
     <string name="nlibCustomReplaceRestart">読み込みのため、このスマートフォンのOpenCodeが再起動します。実行中の返信は停止します。</string>
     <string name="nlibCustomReplace">プロバイダーを置き換え</string>

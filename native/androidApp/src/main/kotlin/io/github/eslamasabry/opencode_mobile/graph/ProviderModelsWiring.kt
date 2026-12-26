@@ -37,7 +37,6 @@ import io.ktor.utils.io.readRemaining
 import java.net.URI
 import kotlinx.io.readByteArray
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Profile deletion removes the provider key copies, prior snapshots and managed lists with the profile. */
@@ -67,11 +66,13 @@ internal class AndroidProviderModelStateStore(
 ) : ProviderModelStateStore {
     override suspend fun read(profile: ProfileId): ProviderModelState {
         val managed =
-            runCatching {
-                    (stores.prefs.get(providerModelPrefsKey(profile)) as? PrefValue.Str)?.value
-                }
-                .getOrNull()
-                .let(::parseManagedModels)
+            try {
+                (stores.prefs.get(providerModelPrefsKey(profile)) as? PrefValue.Str)?.value
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }.let(::parseManagedModels)
         val keys =
             when (val raw = stores.secrets.read(providerModelKeysSecret(profile))) {
                 is Outcome.Failed -> emptyMap()
@@ -302,7 +303,7 @@ class AppProviderModels(
     }
 
     fun onKeyConnectedLater(profile: ProfileId, providerId: String, key: String) {
-        appScope.launch(Dispatchers.IO) { onKeyConnected(profile, providerId, key) }
+        appScope.launch(dispatchers.io) { onKeyConnected(profile, providerId, key) }
     }
 
     suspend fun keyRemoved(profile: ProfileId, providerId: String): ProviderCleanup =
@@ -317,10 +318,11 @@ class AppProviderModels(
     /** Non-secret managed model ids straight from the profile's prefs: fresh after every coordinator write. */
     fun pickerOverride(profile: ProfileId): Map<String, List<String>> {
         val raw =
-            runCatching {
-                    (stores.prefs.get(providerModelPrefsKey(profile)) as? PrefValue.Str)?.value
-                }
-                .getOrNull()
+            try {
+                (stores.prefs.get(providerModelPrefsKey(profile)) as? PrefValue.Str)?.value
+            } catch (_: Exception) {
+                null
+            }
         return parseManagedModels(raw)
             .mapNotNull { (id, value) ->
                 value.models.takeIf { it.isNotEmpty() }?.let { id to it }

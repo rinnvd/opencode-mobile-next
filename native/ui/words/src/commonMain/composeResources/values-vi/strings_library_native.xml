@@ -160,7 +160,7 @@
         <item quantity="other">%1$d mô hình: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">Sửa nhà cung cấp</string>
-    <string name="nlibCustomEditHint">Tên, địa chỉ và mô hình</string>
+    <string name="nlibCustomEditHint">Tên và địa chỉ</string>
     <string name="nlibCustomIdFixed">Không đổi được: các cuộc trò chuyện và mặc định đang dùng nó. Muốn dùng ID khác, hãy xóa nhà cung cấp này rồi thêm lại.</string>
     <string name="nlibCustomEditSavedBody">OpenCode trên điện thoại này sẽ tải thay đổi khi khởi động lại. Câu trả lời đang chạy sẽ dừng lại.</string>
     <string name="nlibCustomEditDoneTitle">%1$s đã được cập nhật</string>
@@ -182,7 +182,7 @@
     <string name="nlibCustomRemovedBody">Khóa và mục của nó trong cài đặt OpenCode đã mất. OpenCode trên điện thoại này đã khởi động lại.</string>
     <string name="nlibCustomReplaceQuestion">Thay thế %1$s?</string>
     <string name="nlibCustomReplaceBody">OpenCode trên điện thoại này đã có một nhà cung cấp với ID %1$s, được thêm từ ứng dụng này.</string>
-    <string name="nlibCustomReplaceModels">Địa chỉ và các mô hình của nó sẽ thành những gì bạn đã nhập.</string>
+    <string name="nlibCustomReplaceModels">Tên và địa chỉ của nó sẽ thành những gì bạn đã nhập.</string>
     <string name="nlibCustomReplaceKey">Khóa của nó được giữ lại.</string>
     <string name="nlibCustomReplaceRestart">OpenCode trên điện thoại này khởi động lại để tải nó. Câu trả lời đang chạy sẽ dừng lại.</string>
     <string name="nlibCustomReplace">Thay thế nhà cung cấp</string>

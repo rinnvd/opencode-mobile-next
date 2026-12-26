@@ -133,6 +133,24 @@ public fun modelProviderEndpoint(provider: CatalogProvider): ProviderEndpoint {
     }
 }
 
+/**
+ * A custom provider this app declared with `models: {}` (or before discovery fills its list) may be absent from the
+ * live `/provider` catalog. Its declaration already carries the fixed OpenAI-compatible package and the address, so
+ * discovery can still identify it from the settings-file read step.
+ */
+public fun declaredCatalogProvider(entry: DeclaredProvider): CatalogProvider? {
+    if (!entry.appShaped) return null
+    val baseUrl = entry.baseUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return CatalogProvider(
+        id = entry.id,
+        name = entry.name?.takeIf { it.isNotBlank() } ?: entry.id,
+        enabled = true,
+        integrationId = null,
+        packageName = CUSTOM_PROVIDER_PACKAGE,
+        baseUrl = baseUrl,
+    )
+}
+
 public fun modelsUrl(baseUrl: String): String = baseUrl.trimEnd('/') + "/models"
 
 // ---- response parsing

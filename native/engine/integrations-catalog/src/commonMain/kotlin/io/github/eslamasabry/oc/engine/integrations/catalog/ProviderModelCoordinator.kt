@@ -82,9 +82,22 @@ public data class ProviderModelNotice(val providerId: String, val kind: Provider
 
 /** The settings-flow view of one profile's provider-model discovery. */
 public interface ProviderModelsPort {
-    public suspend fun connect(providerId: String, key: String): ProviderDiscovery
+    /**
+     * Remembers a key copy and asks the provider's `/models` API for candidates. [fallback] is the declared settings
+     * entry when the live catalog does not list the provider (for example a freshly added custom provider with no
+     * models yet).
+     */
+    public suspend fun connect(
+        providerId: String,
+        key: String,
+        fallback: CatalogProvider? = null,
+    ): ProviderDiscovery
 
-    public suspend fun refresh(providerId: String): ProviderDiscovery
+    /**
+     * Asks the provider's `/models` API again. [fallback] is the declared settings entry when the live catalog does
+     * not list the provider.
+     */
+    public suspend fun refresh(providerId: String, fallback: CatalogProvider? = null): ProviderDiscovery
 
     public suspend fun saveSelection(providerId: String, ids: List<String>): ProviderModelSave
 
@@ -123,6 +136,19 @@ public class ProviderModelCoordinator(
 
     private fun nowMs(): Long = clock.now().toEpochMilliseconds()
 
+    /** The provider's address recorded with its managed list, usable even if `/provider` omits it. */
+    private fun storedProvider(providerId: String, entry: ManagedModels?): CatalogProvider? {
+        val baseUrl = entry?.baseUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return CatalogProvider(
+            providerId,
+            providerId,
+            enabled = true,
+            integrationId = null,
+            packageName = entry.packageName ?: CUSTOM_PROVIDER_PACKAGE,
+            baseUrl = baseUrl,
+        )
+    }
+
     private fun refuse(write: ProviderModelsWrite): ProviderModelRefusal =
         when (write) {
             ProviderModelsWrite.Saved -> ProviderModelRefusal.Failed
@@ -142,7 +168,11 @@ public class ProviderModelCoordinator(
             ModelProviderRefusal.AddressInvalid -> ProviderModelRefusal.AddressInvalid
         }
 
-    override suspend fun connect(providerId: String, key: String): ProviderDiscovery = lane.withLock {
+    override suspend fun connect(
+        providerId: String,
+        key: String,
+        fallback: CatalogProvider?,
+    ): ProviderDiscovery = lane.withLock {
         // A remote server's settings file is never written from this phone, so no key copy or pending write is kept.
         if (!isLocalProfile()) {
             return@withLock ProviderDiscovery.Unsupported(ModelProviderRefusal.UnsupportedProvider)
@@ -151,7 +181,7 @@ public class ProviderModelCoordinator(
             return@withLock ProviderDiscovery.Failed(null)
         }
         val state = store.read(profile)
-        val provider = fetchProvider(providerId)
+        val provider = fetchProvider(providerId) ?: fallback
             ?: return@withLock finishUnsupported(providerId, state, ModelProviderRefusal.UnsupportedProvider)
         val endpoint = modelProviderEndpoint(provider)
         val refusal = endpoint.refusal
@@ -200,12 +230,18 @@ public class ProviderModelCoordinator(
         return ProviderDiscovery.Unsupported(reason)
     }
 
-    override suspend fun refresh(providerId: String): ProviderDiscovery = lane.withLock {
+    override suspend fun refresh(
+        providerId: String,
+        fallback: CatalogProvider?,
+    ): ProviderDiscovery = lane.withLock {
         val state = store.read(profile)
         val key = state.keys[providerId]
             ?: return@withLock ProviderDiscovery.Failed(null, missingKey = true)
-        val provider = fetchProvider(providerId)
-            ?: return@withLock ProviderDiscovery.Unsupported(ModelProviderRefusal.UnsupportedProvider)
+        val provider =
+            fetchProvider(providerId)
+                ?: fallback
+                ?: storedProvider(providerId, state.managed[providerId])
+                ?: return@withLock ProviderDiscovery.Unsupported(ModelProviderRefusal.UnsupportedProvider)
         val endpoint = modelProviderEndpoint(provider)
         endpoint.refusal?.let { return@withLock ProviderDiscovery.Unsupported(it) }
         when (val fetched = http.models(requireNotNull(endpoint.baseUrl), key)) {
@@ -405,7 +441,7 @@ public class ProviderModelCoordinator(
             fun clear() {
                 updated[providerId] = entry.copy(pendingFirstPrompt = false)
             }
-            val provider = fetchProvider(providerId)
+            val provider = fetchProvider(providerId) ?: storedProvider(providerId, entry)
             val endpoint = provider?.let(::modelProviderEndpoint)
             if (
                 !local ||

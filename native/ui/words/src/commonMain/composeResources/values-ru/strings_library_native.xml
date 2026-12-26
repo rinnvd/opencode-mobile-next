@@ -163,7 +163,7 @@
         <item quantity="other">%1$d модели: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">Изменить провайдера</string>
-    <string name="nlibCustomEditHint">Название, адрес и модели</string>
+    <string name="nlibCustomEditHint">Название и адрес</string>
     <string name="nlibCustomIdFixed">Не меняется: его используют чаты и настройки по умолчанию. Чтобы взять другой ID, удалите этого провайдера и добавьте снова.</string>
     <string name="nlibCustomEditSavedBody">OpenCode на этом телефоне загрузит изменение при перезапуске. Идущий ответ остановится.</string>
     <string name="nlibCustomEditDoneTitle">Провайдер «%1$s» обновлён</string>
@@ -185,7 +185,7 @@
     <string name="nlibCustomRemovedBody">Его ключа и записи в настройках OpenCode больше нет. OpenCode на этом телефоне перезапущен.</string>
     <string name="nlibCustomReplaceQuestion">Заменить %1$s?</string>
     <string name="nlibCustomReplaceBody">В OpenCode на этом телефоне уже есть провайдер с ID %1$s, добавленный из этого приложения.</string>
-    <string name="nlibCustomReplaceModels">Его адрес и модели станут такими, как вы ввели.</string>
+    <string name="nlibCustomReplaceModels">Его название и адрес станут такими, как вы ввели.</string>
     <string name="nlibCustomReplaceKey">Ключ останется.</string>
     <string name="nlibCustomReplaceRestart">Чтобы загрузить его, OpenCode на этом телефоне перезапустится. Идущий ответ остановится.</string>
     <string name="nlibCustomReplace">Заменить провайдера</string>

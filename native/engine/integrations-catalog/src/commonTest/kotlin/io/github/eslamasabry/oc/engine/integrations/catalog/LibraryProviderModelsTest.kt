@@ -8,6 +8,7 @@ import io.github.eslamasabry.oc.core.domain.IntegrationCredentialGateway
 import io.github.eslamasabry.oc.core.domain.ServerGateway
 import io.github.eslamasabry.oc.core.domain.ServerOperationsGateway
 import io.github.eslamasabry.oc.core.domain.capabilities.ServerCapabilities
+import io.github.eslamasabry.oc.core.model.CatalogProvider
 import io.github.eslamasabry.oc.core.model.IntegrationConnectionInfo
 import io.github.eslamasabry.oc.core.model.IntegrationInfo
 import io.github.eslamasabry.oc.core.model.IntegrationMethodInfo
@@ -41,8 +42,10 @@ class LibraryProviderModelsTest {
 
     private class Port : ProviderModelsPort {
         val connected = mutableListOf<Pair<String, String>>()
+        val fallbacks = mutableListOf<CatalogProvider?>()
         val saved = mutableListOf<Pair<String, List<String>>>()
         val refreshed = mutableListOf<String>()
+        val refreshFallbacks = mutableListOf<CatalogProvider?>()
         val keyRemovals = mutableListOf<String>()
         val providerRemovals = mutableListOf<String>()
         val edited = mutableListOf<String>()
@@ -53,14 +56,20 @@ class LibraryProviderModelsTest {
         var throwCleanup = false
         var managedAnswer: List<String>? = null
 
-        override suspend fun connect(providerId: String, key: String): ProviderDiscovery {
+        override suspend fun connect(
+            providerId: String,
+            key: String,
+            fallback: CatalogProvider?,
+        ): ProviderDiscovery {
             connected += providerId to key
+            fallbacks += fallback
             keys = keys + providerId
             return connectAnswer
         }
 
-        override suspend fun refresh(providerId: String): ProviderDiscovery {
+        override suspend fun refresh(providerId: String, fallback: CatalogProvider?): ProviderDiscovery {
             refreshed += providerId
+            refreshFallbacks += fallback
             return connectAnswer
         }
 
@@ -210,6 +219,28 @@ class LibraryProviderModelsTest {
         port.keys = setOf("box", "other")
         library.refresh()
         assertEquals(setOf("box", "other"), library.state.value.modelKeys)
+    }
+
+    @Test
+    fun `key save discovery passes the declared entry when the catalog has no provider row`() = runTest {
+        val port = Port()
+        val line =
+            """{"id":"my-box","appShaped":true,"name":"My box","baseURL":"https://llm.example.com/v1","models":[]}"""
+        val host = Host(readAnswer = Outcome.Ok(0 to line))
+        val library = session(port, Ops(listing()), host)
+        library.refresh()
+
+        library.discoverAfterKeySave("my-box", "sk-test")
+        assertEquals(listOf("my-box" to "sk-test"), port.connected)
+        val fallback = port.fallbacks.single()
+        assertEquals("my-box", fallback?.id)
+        assertEquals("My box", fallback?.name)
+        assertEquals(CUSTOM_PROVIDER_PACKAGE, fallback?.packageName)
+        assertEquals("https://llm.example.com/v1", fallback?.baseUrl)
+
+        library.refreshModels("my-box")
+        assertEquals(listOf("my-box"), port.refreshed)
+        assertEquals(fallback, port.refreshFallbacks.single())
     }
 
     @Test

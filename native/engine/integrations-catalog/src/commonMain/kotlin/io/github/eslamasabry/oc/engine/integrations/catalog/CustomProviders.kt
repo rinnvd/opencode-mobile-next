@@ -102,10 +102,13 @@ private fun idProblem(id: String, taken: Set<String>): CustomProviderProblem? =
         else -> null
     }
 
-/** One printable id per line: no space, no control character and no `#` (OpenCode 2 reads `#` as a variant). */
+/**
+ * One printable id per line: no space, no control character and no `#` (OpenCode 2 reads `#` as a variant).
+ * An empty list is valid: the add/edit form no longer asks for model ids, so the declaration carries `models: {}`
+ * and the discovery flow fills it from the provider's `/models` endpoint after the key is saved.
+ */
 private fun modelsProblem(ids: List<String>): CustomProviderProblem? =
     when {
-        ids.isEmpty() -> CustomProviderProblem.ModelsMissing
         ids.any(::modelInvalid) -> CustomProviderProblem.ModelInvalid
         ids.size > CustomProviderDraft.MAX_MODELS -> CustomProviderProblem.TooManyModels
         else -> null

@@ -177,6 +177,22 @@ class CustomProviderEditUiTest {
     }
 
     @Test
+    fun `B-LIB-340b saving an edit keeps the existing model list and shows no models field`() = runComposeUiTest {
+        shows(editSheet(CustomProviderStage.Editing))
+        onNodeWithText("Model IDs, one per line").assertDoesNotExist()
+        onNodeWithText("Save changes").performClick()
+        assertEquals(
+            io.github.eslamasabry.oc.engine.integrations.catalog.CustomProviderDraft(
+                "My box",
+                "my-box",
+                "http://models.example.net:8080/v1",
+                "llama-3\nqwen",
+            ),
+            calls.single { it.first == "saveProviderEdit" }.second.single(),
+        )
+    }
+
+    @Test
     fun `B-LIB-341 the edit form's problems sit under their fields in the same plain words`() = runComposeUiTest {
         shows(
             page(

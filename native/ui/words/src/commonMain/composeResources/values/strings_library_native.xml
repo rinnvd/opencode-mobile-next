@@ -166,7 +166,7 @@
     <!-- Provider sheet row: change what was typed when the provider was added -->
     <string name="nlibCustomEdit">Edit provider</string>
     <!-- Supporting line of the Edit provider row -->
-    <string name="nlibCustomEditHint">Name, address and models</string>
+    <string name="nlibCustomEditHint">Name and address</string>
     <!-- Edit form: why the provider ID cannot be changed -->
     <string name="nlibCustomIdFixed">Fixed: conversations and defaults use it. To use another ID, remove this provider and add it again.</string>
     <!-- Edit saved, waiting for the restart -->
@@ -210,7 +210,7 @@
     <!-- Replace question body; %1$s = the provider ID -->
     <string name="nlibCustomReplaceBody">OpenCode on this phone already has a provider with the ID %1$s, added from this app.</string>
     <!-- Replace consequence -->
-    <string name="nlibCustomReplaceModels">Its address and models become the ones you typed.</string>
+    <string name="nlibCustomReplaceModels">Its name and address become the ones you typed.</string>
     <!-- Replace consequence -->
     <string name="nlibCustomReplaceKey">Its key stays.</string>
     <!-- Replace consequence -->

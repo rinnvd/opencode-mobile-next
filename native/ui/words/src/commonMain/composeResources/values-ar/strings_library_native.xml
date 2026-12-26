@@ -164,7 +164,7 @@
         <item quantity="other">%1$d نموذج: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">تعديل المزوّد</string>
-    <string name="nlibCustomEditHint">الاسم والعنوان والنماذج</string>
+    <string name="nlibCustomEditHint">الاسم والعنوان</string>
     <string name="nlibCustomIdFixed">لا يتغيّر: تستخدمه المحادثات والإعدادات الافتراضية. لاستخدام معرّف آخر، أزل هذا المزوّد ثم أضفه من جديد.</string>
     <string name="nlibCustomEditSavedBody">يحمّل OpenCode على هذا الهاتف التغيير عند إعادة تشغيله. يتوقف أي رد قيد التنفيذ.</string>
     <string name="nlibCustomEditDoneTitle">تم تحديث %1$s</string>
@@ -186,7 +186,7 @@
     <string name="nlibCustomRemovedBody">اختفى مفتاحه وإدخاله في إعدادات OpenCode. أُعيد تشغيل OpenCode على هذا الهاتف.</string>
     <string name="nlibCustomReplaceQuestion">استبدال %1$s؟</string>
     <string name="nlibCustomReplaceBody">لدى OpenCode على هذا الهاتف مزوّد بالمعرّف %1$s أُضيف من هذا التطبيق.</string>
-    <string name="nlibCustomReplaceModels">يصبح عنوانه ونماذجه ما كتبته الآن.</string>
+    <string name="nlibCustomReplaceModels">يصبح اسمه وعنوانه ما كتبته الآن.</string>
     <string name="nlibCustomReplaceKey">يبقى مفتاحه.</string>
     <string name="nlibCustomReplaceRestart">يُعاد تشغيل OpenCode على هذا الهاتف لتحميله. يتوقف أي رد قيد التنفيذ.</string>
     <string name="nlibCustomReplace">استبدال المزوّد</string>

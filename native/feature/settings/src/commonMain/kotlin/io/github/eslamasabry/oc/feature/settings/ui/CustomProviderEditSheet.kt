@@ -31,8 +31,6 @@ import io.github.eslamasabry.oc.ui.words.res.nlibCustomEditDoneTitle
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomEditSavedBody
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomIdFixed
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomLoadedBody
-import io.github.eslamasabry.oc.ui.words.res.nlibCustomModels
-import io.github.eslamasabry.oc.ui.words.res.nlibCustomModelsHelper
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomName
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomNameHint
 import io.github.eslamasabry.oc.ui.words.res.nlibCustomNotLoadedBody
@@ -80,7 +78,6 @@ private fun EditProviderForm(
             name = rememberTextFieldState(entry?.name.orEmpty()),
             id = rememberTextFieldState(id),
             address = rememberTextFieldState(entry?.baseUrl.orEmpty()),
-            models = rememberTextFieldState(entry?.models.orEmpty().joinToString("\n")),
         )
     KitSheet(
         true,
@@ -91,7 +88,10 @@ private fun EditProviderForm(
         primary =
             KitAction(
                 stringResource(Res.string.editor40SaveChanges),
-                { actions.saveProviderEdit(fields.draft()) },
+                {
+                    // Models are managed by discovery; an edit keeps the list the settings file already holds.
+                    actions.saveProviderEdit(fields.draft(entry?.models.orEmpty().joinToString("\n")))
+                },
                 working = ui.stage == CustomProviderStage.Saving,
             ),
     ) {
@@ -107,7 +107,7 @@ private fun EditProviderForm(
     }
 }
 
-/** The three editable values of an edit: the name, the address and the models, one under each field. */
+/** The two editable values of an edit: the name and the address. Models stay with discovery. */
 @Composable
 private fun EditProviderValueFields(fields: CustomProviderFields, ui: CustomProviderUi) {
     KitField(
@@ -124,14 +124,6 @@ private fun EditProviderValueFields(fields: CustomProviderFields, ui: CustomProv
         kind = KitFieldKind.Url,
         helper = stringResource(Res.string.nlibCustomAddressHelper),
         error = problemWords(ui.problem(CustomProviderField.Address)),
-    )
-    KitField(
-        fields.models,
-        stringResource(Res.string.nlibCustomModels),
-        Modifier.testTag("custom-provider-models"),
-        kind = KitFieldKind.Multiline,
-        helper = stringResource(Res.string.nlibCustomModelsHelper),
-        error = problemWords(ui.problem(CustomProviderField.Models)),
     )
 }
 

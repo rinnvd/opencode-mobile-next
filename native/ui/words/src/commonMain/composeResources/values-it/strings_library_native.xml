@@ -162,7 +162,7 @@
         <item quantity="other">%1$d modelli: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">Modifica provider</string>
-    <string name="nlibCustomEditHint">Nome, indirizzo e modelli</string>
+    <string name="nlibCustomEditHint">Nome e indirizzo</string>
     <string name="nlibCustomIdFixed">Fisso: le conversazioni e le impostazioni predefinite lo usano. Per usare un altro ID, rimuovi questo provider e aggiungilo di nuovo.</string>
     <string name="nlibCustomEditSavedBody">OpenCode su questo telefono carica la modifica al riavvio. Una risposta in corso si interrompe.</string>
     <string name="nlibCustomEditDoneTitle">%1$s è aggiornato</string>
@@ -184,7 +184,7 @@
     <string name="nlibCustomRemovedBody">La sua chiave e la sua voce nelle impostazioni di OpenCode non ci sono più. OpenCode su questo telefono si è riavviato.</string>
     <string name="nlibCustomReplaceQuestion">Sostituire %1$s?</string>
     <string name="nlibCustomReplaceBody">OpenCode su questo telefono ha già un provider con l'ID %1$s, aggiunto da questa app.</string>
-    <string name="nlibCustomReplaceModels">Il suo indirizzo e i suoi modelli diventano quelli che hai scritto.</string>
+    <string name="nlibCustomReplaceModels">Il suo nome e il suo indirizzo diventano quelli che hai scritto.</string>
     <string name="nlibCustomReplaceKey">La sua chiave resta.</string>
     <string name="nlibCustomReplaceRestart">OpenCode su questo telefono si riavvia per caricarlo. Una risposta in corso si interrompe.</string>
     <string name="nlibCustomReplace">Sostituisci provider</string>

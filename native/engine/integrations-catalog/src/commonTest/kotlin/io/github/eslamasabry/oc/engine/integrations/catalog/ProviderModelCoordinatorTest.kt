@@ -163,6 +163,55 @@ class ProviderModelCoordinatorTest {
     }
 
     @Test
+    fun `a declared custom provider absent from the catalog is discovered and rechecked from its saved address`() =
+        runTest {
+            val f = Fixture()
+            f.providers.clear()
+            f.build()
+            val fallback =
+                CatalogProvider(
+                    "my-box",
+                    "My box",
+                    true,
+                    null,
+                    packageName = CUSTOM_PROVIDER_PACKAGE,
+                    baseUrl = "https://llm.example.com/v1",
+                )
+            f.http.answer = ModelFetch.Ok(listOf(DiscoveredModel("first", true)))
+            assertTrue(f.coordinator.connect("my-box", "sk-secret", fallback) is ProviderDiscovery.Candidates)
+            assertEquals("https://llm.example.com/v1", f.http.calls.single().first)
+
+            f.http.answer = ModelFetch.Ok(listOf(DiscoveredModel("second", true)))
+            assertTrue(f.coordinator.refresh("my-box") is ProviderDiscovery.Candidates)
+            assertEquals("https://llm.example.com/v1", f.http.calls.last().first)
+
+            assertEquals(ProviderPromptRefresh.RetryAfterReconnect, f.coordinator.beforePrompt())
+            assertEquals("https://llm.example.com/v1", f.http.calls.last().first)
+            assertEquals(listOf("second"), f.store.managed.getValue("my-box").models)
+        }
+
+    @Test
+    fun `refresh uses the declared provider when the catalog has no row and no managed entry is stored yet`() =
+        runTest {
+            val f = Fixture()
+            f.providers.clear()
+            f.build()
+            f.store.keys["my-box"] = "sk-secret"
+            val fallback =
+                CatalogProvider(
+                    "my-box",
+                    "My box",
+                    true,
+                    null,
+                    packageName = CUSTOM_PROVIDER_PACKAGE,
+                    baseUrl = "https://llm.example.com/v1",
+                )
+            f.http.answer = ModelFetch.Ok(listOf(DiscoveredModel("first", true)))
+            assertTrue(f.coordinator.refresh("my-box", fallback) is ProviderDiscovery.Candidates)
+            assertEquals("https://llm.example.com/v1", f.http.calls.single().first)
+        }
+
+    @Test
     fun `unsupported provider keeps only the key copy and marks nothing pending`() = runTest {
         val f = fixture()
         f.providers["box"] = provider.copy(packageName = "aisdk:some-other")

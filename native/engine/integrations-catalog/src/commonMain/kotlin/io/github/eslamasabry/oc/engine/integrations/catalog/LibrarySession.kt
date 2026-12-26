@@ -464,7 +464,9 @@ public class LibrarySession(
     public suspend fun discoverAfterKeySave(providerId: String, key: String): ProviderDiscovery? = lane.withLock {
         val src = current() ?: return@withLock null
         val port = providerModels?.invoke(src.profile) ?: return@withLock null
-        val result = port.connect(providerId, key)
+        val fallback =
+            mutable.value.declared.firstOrNull { it.id == providerId }?.let(::declaredCatalogProvider)
+        val result = port.connect(providerId, key, fallback)
         if (src.current()) {
             val keys = try { port.keys() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptySet() }
             mutable.update { it.copy(modelKeys = keys.toImmutableSet()) }
@@ -485,7 +487,9 @@ public class LibrarySession(
     /** Asks the provider's `/models` API again for the sheet; never writes the settings file. */
     public suspend fun refreshModels(providerId: String): ProviderDiscovery? = lane.withLock {
         val src = current() ?: return@withLock null
-        providerModels?.invoke(src.profile)?.refresh(providerId)
+        val fallback =
+            mutable.value.declared.firstOrNull { it.id == providerId }?.let(::declaredCatalogProvider)
+        providerModels?.invoke(src.profile)?.refresh(providerId, fallback)
     }
 
     /** The managed model list for [providerId], when the app replaced it; null when unmanaged. */

@@ -160,7 +160,7 @@
         <item quantity="other">%1$d 个模型：%2$s</item>
     </plurals>
     <string name="nlibCustomEdit">编辑提供方</string>
-    <string name="nlibCustomEditHint">名称、地址和模型</string>
+    <string name="nlibCustomEditHint">名称和地址</string>
     <string name="nlibCustomIdFixed">不可更改：对话和默认设置都在使用它。要使用其他 ID，请先移除此提供方，再重新添加。</string>
     <string name="nlibCustomEditSavedBody">这部手机上的 OpenCode 会在重启时加载这项更改。正在运行的回复会停止。</string>
     <string name="nlibCustomEditDoneTitle">%1$s 已更新</string>
@@ -182,7 +182,7 @@
     <string name="nlibCustomRemovedBody">它的密钥和在 OpenCode 设置中的条目都已不在。这部手机上的 OpenCode 已重启。</string>
     <string name="nlibCustomReplaceQuestion">替换 %1$s？</string>
     <string name="nlibCustomReplaceBody">这部手机上的 OpenCode 已有一个 ID 为 %1$s 的提供方，是从此应用添加的。</string>
-    <string name="nlibCustomReplaceModels">它的地址和模型会变成你输入的内容。</string>
+    <string name="nlibCustomReplaceModels">它的名称和地址会变成你输入的内容。</string>
     <string name="nlibCustomReplaceKey">它的密钥保持不变。</string>
     <string name="nlibCustomReplaceRestart">这部手机上的 OpenCode 会重启以加载它。正在运行的回复会停止。</string>
     <string name="nlibCustomReplace">替换提供方</string>

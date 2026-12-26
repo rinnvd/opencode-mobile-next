@@ -162,7 +162,7 @@
         <item quantity="other">%1$d modèles\u00A0: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">Modifier le fournisseur</string>
-    <string name="nlibCustomEditHint">Nom, adresse et modèles</string>
+    <string name="nlibCustomEditHint">Nom et adresse</string>
     <string name="nlibCustomIdFixed">Fixe\u00A0: les conversations et les valeurs par défaut l’utilisent. Pour un autre ID, supprimez ce fournisseur et ajoutez-le de nouveau.</string>
     <string name="nlibCustomEditSavedBody">OpenCode sur ce téléphone charge le changement à son redémarrage. Une réponse en cours s’arrête.</string>
     <string name="nlibCustomEditDoneTitle">%1$s est à jour</string>
@@ -184,7 +184,7 @@
     <string name="nlibCustomRemovedBody">Sa clé et son entrée dans les réglages d’OpenCode ont disparu. OpenCode sur ce téléphone a redémarré.</string>
     <string name="nlibCustomReplaceQuestion">Remplacer %1$s\u00A0?</string>
     <string name="nlibCustomReplaceBody">OpenCode sur ce téléphone a déjà un fournisseur avec l’ID %1$s, ajouté depuis cette app.</string>
-    <string name="nlibCustomReplaceModels">Son adresse et ses modèles deviennent ceux que vous avez saisis.</string>
+    <string name="nlibCustomReplaceModels">Son nom et son adresse deviennent ceux que vous avez saisis.</string>
     <string name="nlibCustomReplaceKey">Sa clé est conservée.</string>
     <string name="nlibCustomReplaceRestart">OpenCode sur ce téléphone redémarre pour le charger. Une réponse en cours s’arrête.</string>
     <string name="nlibCustomReplace">Remplacer le fournisseur</string>

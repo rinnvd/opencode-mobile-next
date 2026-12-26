@@ -992,7 +992,7 @@ private fun ProviderSheet(provider: IntegrationInfo, state: LibraryUi, actions: 
     val catalogProvider =
         state.inventory.catalog?.providers?.firstOrNull {
             it.id == current.id || it.integrationId == current.id
-        }
+        } ?: declared?.takeIf { it.appShaped }?.let(::declaredCatalogProvider)
     val canRefreshModels =
         current.id in state.inventory.modelKeys &&
             catalogProvider != null &&

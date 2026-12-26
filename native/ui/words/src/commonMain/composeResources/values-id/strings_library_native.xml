@@ -160,7 +160,7 @@
         <item quantity="other">%1$d model: %2$s</item>
     </plurals>
     <string name="nlibCustomEdit">Ubah penyedia</string>
-    <string name="nlibCustomEditHint">Nama, alamat, dan model</string>
+    <string name="nlibCustomEditHint">Nama dan alamat</string>
     <string name="nlibCustomIdFixed">Tetap: percakapan dan nilai bawaan memakainya. Untuk memakai ID lain, hapus penyedia ini lalu tambahkan lagi.</string>
     <string name="nlibCustomEditSavedBody">OpenCode di ponsel ini memuat perubahan saat dimulai ulang. Balasan yang sedang berjalan akan berhenti.</string>
     <string name="nlibCustomEditDoneTitle">%1$s diperbarui</string>
@@ -182,7 +182,7 @@
     <string name="nlibCustomRemovedBody">Kunci dan entrinya di pengaturan OpenCode sudah hilang. OpenCode di ponsel ini sudah dimulai ulang.</string>
     <string name="nlibCustomReplaceQuestion">Ganti %1$s?</string>
     <string name="nlibCustomReplaceBody">OpenCode di ponsel ini sudah punya penyedia dengan ID %1$s, yang ditambahkan dari aplikasi ini.</string>
-    <string name="nlibCustomReplaceModels">Alamat dan modelnya menjadi yang Anda ketik.</string>
+    <string name="nlibCustomReplaceModels">Nama dan alamatnya menjadi yang Anda ketik.</string>
     <string name="nlibCustomReplaceKey">Kuncinya tetap ada.</string>
     <string name="nlibCustomReplaceRestart">OpenCode di ponsel ini dimulai ulang untuk memuatnya. Balasan yang sedang berjalan akan berhenti.</string>
     <string name="nlibCustomReplace">Ganti penyedia</string>
