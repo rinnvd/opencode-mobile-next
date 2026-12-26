@@ -424,7 +424,7 @@ class CustomProviderEditUiTest {
         onNodeWithText("Replace My box?").assertExists()
         onNodeWithText("OpenCode on this phone already has a provider with the ID my-box, added from this app.")
             .assertExists()
-        onNodeWithText("Its address and models become the ones you typed.").assertExists()
+        onNodeWithText("Its name and address become the ones you typed.").assertExists()
         onNodeWithText("OpenCode on this phone restarts to load it. A reply that is running stops.").assertExists()
         onNodeWithText("Replace provider").assertExists()
         onNodeWithText("Keep editing").performClick()
