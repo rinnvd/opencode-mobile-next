@@ -82,7 +82,7 @@ class CustomProviderTest {
         assertEquals(listOf(CustomProviderProblem.AddressHasCredentials), problems(address = "https://me:pw@h/v1"))
         assertEquals(listOf(CustomProviderProblem.AddressHasCredentials), problems(address = "https://token@h/v1"))
         // The add form no longer asks for model ids: discovery fills the list after the key is saved.
-        assertNull(problems(models = " \n "))
+        assertTrue(problems(models = " \n ").isEmpty())
         assertEquals(listOf(CustomProviderProblem.ModelInvalid), problems(models = "llama 3"))
         assertEquals(listOf(CustomProviderProblem.ModelInvalid), problems(models = "model#fast"))
         assertEquals(
