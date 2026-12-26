@@ -53,7 +53,14 @@ public data class CatalogModel(
     val upstreamModelId: String? = null,
 )
 
-public data class CatalogProvider(val id: String, val name: String, val enabled: Boolean, val integrationId: String?)
+public data class CatalogProvider(
+    val id: String,
+    val name: String,
+    val enabled: Boolean,
+    val integrationId: String?,
+    val packageName: String? = null,
+    val baseUrl: String? = null,
+)
 
 public data class CatalogAgent(
     val id: String,

@@ -270,6 +270,8 @@ internal object Oc2SessionSelection {
             name = provider.name ?: provider.id,
             enabled = provider.activation != "disabled",
             integrationId = provider.integrationID,
+            packageName = provider.packageName,
+            baseUrl = provider.baseUrl,
         )
 
     fun catalogAgent(agent: Oc2AgentInfo): CatalogAgent =

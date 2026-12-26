@@ -3,9 +3,12 @@ package io.github.eslamasabry.oc.protocol.oc2.wire
 import io.github.eslamasabry.oc.core.common.json.SurrogateSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 // Ported from lib/api2/models/models_catalog.dart: models, providers, agents, commands, skills, config, fs.
 
@@ -149,9 +152,18 @@ public data class Oc2ProviderInfo(
     public val name: String? = null,
     public val activation: String? = null,
     @SerialName("package") public val packageName: String? = null,
+    /** Only `settings.baseURL`; raw provider settings (which can carry headers or keys) are never kept. */
+    @Transient public val baseUrl: String? = null,
 ) {
     public companion object {
-        public fun fromJson(obj: JsonObject): Oc2ProviderInfo? = Oc2Wire.decode(serializer(), obj)
+        public fun fromJson(obj: JsonObject): Oc2ProviderInfo? =
+            Oc2Wire.decode(serializer(), obj)?.let { info ->
+                val base =
+                    ((obj["settings"] as? JsonObject)?.get("baseURL") as? JsonPrimitive)
+                        ?.takeIf { it.isString }
+                        ?.contentOrNull
+                if (base == null) info else info.copy(baseUrl = base)
+            }
     }
 }
 
