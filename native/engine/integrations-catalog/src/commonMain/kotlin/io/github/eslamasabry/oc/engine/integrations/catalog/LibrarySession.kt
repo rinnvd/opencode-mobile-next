@@ -40,6 +40,10 @@ public interface LibrarySource {
     public val customProviders: CustomProviderHost?
         get() = null
 
+    /** The model-list writer of this server's own settings file; only this phone's own OpenCode has one. */
+    public val providerModels: ProviderModelsHost?
+        get() = null
+
     public fun current(): Boolean
 }
 
