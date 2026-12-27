@@ -224,4 +224,5 @@
     <string name="nlibModelsManualHint">Tambahkan model yang tidak dikembalikan oleh daftar penyedia.</string>
     <string name="nlibModelsManualAdd">Tambah</string>
     <string name="nlibModelsManualInvalid">Masukkan ID model tanpa spasi atau #, maksimal 128 karakter.</string>
+    <string name="nlibModelsManualFull">Daftar model sudah penuh; maksimal 1024 model.</string>
 </resources>

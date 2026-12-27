@@ -156,10 +156,19 @@ try: code = main()""",
         assertEquals(ProviderModelsWrite.Failed.code, run(ProviderModelsScript.setInput("box", listOf("a", "a"))))
         assertEquals(
             ProviderModelsWrite.Failed.code,
-            run(ProviderModelsScript.setInput("box", (1..257).map { "m$it" })),
+            run(ProviderModelsScript.setInput("box", (1..(MAX_MANAGED_MODELS + 1)).map { "m$it" })),
         )
         assertEquals(ProviderModelsWrite.Failed.code, run("""{"op":"set","id":"Bad Id","models":["m"]}"""))
         assertEquals(before, file.readText())
+    }
+
+    @Test
+    fun `set accepts more ids than the discovery fetch cap`() {
+        config.mkdirs()
+        val ids = (1..(MAX_DISCOVERY_MODELS + 4)).map { "m$it" }
+        assertEquals(0, run(ProviderModelsScript.setInput("box", ids)))
+        val entry = Json.parseToJsonElement(file.readText()).jsonObject["providers"]!!.jsonObject["box"]!!.jsonObject
+        assertEquals(ids.toSet(), entry.getValue("models").jsonObject.keys)
     }
 
     @Test

@@ -132,7 +132,7 @@ def valid_model(value):
         if code <= 32 or c == "#" or 0x7f <= code <= 0x9f: return False
     return True
 def valid_models(values, least):
-    if not isinstance(values, list) or not (least <= len(values) <= 256): return False
+    if not isinstance(values, list) or not (least <= len(values) <= 1024): return False
     seen = set()
     for value in values:
         if not valid_model(value) or value in seen: return False

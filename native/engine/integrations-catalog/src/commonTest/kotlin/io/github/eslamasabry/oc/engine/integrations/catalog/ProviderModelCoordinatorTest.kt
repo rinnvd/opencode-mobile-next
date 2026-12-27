@@ -376,6 +376,48 @@ class ProviderModelCoordinatorTest {
     }
 
     @Test
+    fun `refresh keeps a hand-typed id beside a discovery list at its cap`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("gpt-chat", "typed-manual"), listOf("typed-manual"))
+        val many = (0 until MAX_DISCOVERY_MODELS).map { DiscoveredModel("m-$it", it == 0) }
+        f.http.answer = ModelFetch.Ok(many)
+        val refreshed = f.coordinator.refresh("box") as ProviderDiscovery.Candidates
+        assertEquals(MAX_DISCOVERY_MODELS + 1, refreshed.models.size)
+        assertEquals("typed-manual", refreshed.models.first().id)
+        assertTrue("typed-manual" in refreshed.selected)
+        assertEquals(listOf("typed-manual"), refreshed.manual)
+    }
+
+    @Test
+    fun `first prompt keeps a hand-typed id even when discovery returns no chat models`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("gpt-chat", "my-manual"), listOf("my-manual"))
+        f.host.sets.clear()
+        f.host.restarts = 0
+        f.http.answer = ModelFetch.Ok(listOf(DiscoveredModel("embed-x", false)))
+        assertEquals(ProviderPromptRefresh.RetryAfterReconnect, f.coordinator.beforePrompt())
+        assertEquals(ProviderModelsScript.setInput("box", listOf("my-manual")), f.host.sets.single())
+        assertEquals(listOf("my-manual"), f.store.managed.getValue("box").models)
+        assertEquals(listOf("my-manual"), f.store.managed.getValue("box").manualModels)
+        assertFalse(f.store.managed.getValue("box").pendingFirstPrompt)
+    }
+
+    @Test
+    fun `saving accepts more than the discovery fetch cap but not the managed cap`() = runTest {
+        val f = fixture()
+        val overFetch = (0 until MAX_DISCOVERY_MODELS + 1).map { "m-$it" }
+        assertEquals(ProviderModelSave.Saved, f.coordinator.saveSelection("box", overFetch))
+        assertEquals(overFetch, f.store.managed.getValue("box").models)
+        val tooMany = (0..MAX_MANAGED_MODELS).map { "m-$it" }
+        assertEquals(
+            ProviderModelSave.Refused(ProviderModelRefusal.InvalidSelection),
+            f.coordinator.saveSelection("box", tooMany),
+        )
+    }
+
+    @Test
     fun `first prompt with an unchanged list clears pending and never writes or restarts`() = runTest {
         val f = fixture()
         f.coordinator.connect("box", "sk-secret")

@@ -226,4 +226,5 @@
     <string name="nlibModelsManualHint">Adicione um modelo que a lista do provedor não retorna.</string>
     <string name="nlibModelsManualAdd">Adicionar</string>
     <string name="nlibModelsManualInvalid">Digite um ID de modelo sem espaços nem #, com até 128 caracteres.</string>
+    <string name="nlibModelsManualFull">A lista de modelos está cheia; pode conter até 1024 modelos.</string>
 </resources>

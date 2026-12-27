@@ -158,6 +158,9 @@ public fun modelsUrl(baseUrl: String): String = baseUrl.trimEnd('/') + "/models"
 // ---- response parsing
 
 public const val MAX_DISCOVERY_MODELS: Int = 256
+
+/** Most model ids one provider's saved list can hold: the discovery cap plus room for hand-typed ids. */
+public const val MAX_MANAGED_MODELS: Int = 1024
 public const val MAX_DISCOVERY_BODY: Int = 2 * 1024 * 1024
 
 /** Same rule as a custom-provider model id: printable, no spaces, no `#`, at most 128 characters. */

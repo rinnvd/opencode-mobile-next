@@ -228,4 +228,5 @@
     <string name="nlibModelsManualHint">أضف نموذجًا لا تُرجعه قائمة المزوّد.</string>
     <string name="nlibModelsManualAdd">إضافة</string>
     <string name="nlibModelsManualInvalid">أدخل معرّف نموذج بدون مسافات أو #، بحد أقصى 128 حرفًا.</string>
+    <string name="nlibModelsManualFull">قائمة النماذج ممتلئة؛ يمكنها حمل 1024 نموذجًا كحد أقصى.</string>
 </resources>

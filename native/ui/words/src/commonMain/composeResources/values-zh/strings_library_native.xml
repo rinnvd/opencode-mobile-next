@@ -224,4 +224,5 @@
     <string name="nlibModelsManualHint">添加提供商列表未返回的模型。</string>
     <string name="nlibModelsManualAdd">添加</string>
     <string name="nlibModelsManualInvalid">输入模型 ID，不要包含空格或 #，最多 128 个字符。</string>
+    <string name="nlibModelsManualFull">模型列表已满，最多可包含 1024 个模型。</string>
 </resources>

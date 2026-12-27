@@ -227,4 +227,5 @@
     <string name="nlibModelsManualHint">Добавьте модель, которой нет в списке провайдера.</string>
     <string name="nlibModelsManualAdd">Добавить</string>
     <string name="nlibModelsManualInvalid">Введите ID модели без пробелов и символа #, не длиннее 128 символов.</string>
+    <string name="nlibModelsManualFull">Список моделей заполнен; в нём может быть не более 1024 моделей.</string>
 </resources>

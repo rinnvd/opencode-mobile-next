@@ -1718,22 +1718,30 @@ private fun modelPickerNoticeText(notice: ModelPickerNotice): String =
         }
     )
 
+private enum class ManualModelError {
+    Invalid,
+    Full,
+}
+
 /** Searchable multi-select over the ids a provider's `/models` API returned; Save writes the whole list. */
 @Composable
 private fun ModelPickerSheet(provider: IntegrationInfo, state: LibraryUi, actions: LibraryActions) {
     val picker = state.modelPicker
     val queryState = rememberTextFieldState()
     val manualState = rememberTextFieldState()
-    var manualError by remember { mutableStateOf(false) }
+    var manualError by remember { mutableStateOf<ManualModelError?>(null) }
     val query = queryState.text.toString().trim()
     fun submitManual() {
         val id = manualModelId(manualState.text.toString())
-        val known = id != null && picker.models.any { it.id == id }
-        if (id == null || (!known && picker.models.size >= MAX_DISCOVERY_MODELS)) {
-            manualError = true
+        if (id == null) {
+            manualError = ManualModelError.Invalid
             return
         }
-        manualError = false
+        if (picker.models.none { it.id == id } && picker.models.size >= MAX_MANAGED_MODELS) {
+            manualError = ManualModelError.Full
+            return
+        }
+        manualError = null
         actions.addManualModel(id)
         manualState.edit { replace(0, length, "") }
         queryState.edit { replace(0, length, "") }
@@ -1827,11 +1835,15 @@ private fun ModelPickerSheet(provider: IntegrationInfo, state: LibraryUi, action
                         helper = stringResource(Res.string.nlibModelsManualHint),
                         imeAction = ImeAction.Done,
                         error =
-                            if (manualError)
-                                stringResource(Res.string.nlibModelsManualInvalid)
-                            else null,
+                            when (manualError) {
+                                ManualModelError.Invalid ->
+                                    stringResource(Res.string.nlibModelsManualInvalid)
+                                ManualModelError.Full ->
+                                    stringResource(Res.string.nlibModelsManualFull)
+                                null -> null
+                            },
                         onSubmit = { submitManual() },
-                        onTextChanged = { manualError = false },
+                        onTextChanged = { manualError = null },
                     )
                     KitButton(
                         stringResource(Res.string.nlibModelsManualAdd),

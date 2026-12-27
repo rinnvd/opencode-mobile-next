@@ -231,20 +231,23 @@ public class ProviderModelCoordinator(
         models: List<DiscoveredModel>,
         manual: List<String>,
     ): ProviderDiscovery.Candidates {
+        val validManual = manual.filter { validDiscoveredModelId(it) }.distinct()
         val fetchedIds = models.map { it.id }.toSet()
         val extra =
-            manual
-                .filter { it !in fetchedIds && validDiscoveredModelId(it) }
-                .distinct()
+            validManual
+                .filter { it !in fetchedIds }
                 .map { DiscoveredModel(it, chat = true) }
-        val all = (extra + models).take(MAX_DISCOVERY_MODELS)
+        val all = (extra + models).take(MAX_MANAGED_MODELS)
         val known = all.map { it.id }.toSet()
+        // Keep an id marked manual even after discovery starts returning it, so a saved entry
+        // survives the first-prompt recheck as chat-capable.
+        val keptManual = validManual.filter { it in known }
         val selected =
-            (extra.map { it.id } + defaultChatSelection(models))
+            (keptManual + defaultChatSelection(models))
                 .filter { it in known }
                 .distinct()
-                .take(MAX_DISCOVERY_MODELS)
-        return ProviderDiscovery.Candidates(all, selected, extra.map { it.id })
+                .take(MAX_MANAGED_MODELS)
+        return ProviderDiscovery.Candidates(all, selected, keptManual)
     }
 
     private suspend fun finishUnsupported(
@@ -296,7 +299,7 @@ public class ProviderModelCoordinator(
     ): ProviderModelSave = lane.withLock {
         val wanted = ids.distinct()
         if (wanted.isEmpty()) return@withLock ProviderModelSave.EmptySelection
-        if (wanted.size > MAX_DISCOVERY_MODELS || wanted.any { !validDiscoveredModelId(it) }) {
+        if (wanted.size > MAX_MANAGED_MODELS || wanted.any { !validDiscoveredModelId(it) }) {
             return@withLock ProviderModelSave.Refused(ProviderModelRefusal.InvalidSelection)
         }
         if (!isLocalProfile()) return@withLock ProviderModelSave.Refused(ProviderModelRefusal.NotLocal)
@@ -511,30 +514,31 @@ public class ProviderModelCoordinator(
                 }
                 is ModelFetch.Ok -> {
                     val auto = defaultChatSelection(fetched.models)
-                    if (auto.isEmpty()) {
+                    val manual =
+                        entry.manualModels.filter { it in entry.models && validDiscoveredModelId(it) }
+                    if (auto.isEmpty() && manual.isEmpty()) {
                         clear()
                         mutableNotice.value =
                             ProviderModelNotice(providerId, ProviderModelNoticeKind.ModelsNotUpdated)
                         continue
                     }
-                    val manual =
-                        entry.manualModels.filter { it in entry.models && validDiscoveredModelId(it) }
                     val keep = (manual + auto).toSet()
                     val merged =
                         buildList {
                             for (id in entry.models) if (id in keep) add(id)
                             for (id in auto) {
-                                if (size >= MAX_DISCOVERY_MODELS) break
+                                if (size >= MAX_MANAGED_MODELS) break
                                 if (id !in this) add(id)
                             }
                         }
+                    val keptManual = manual.filter { it in merged }
                     if (merged == entry.models) {
                         updated[providerId] =
                             entry.copy(
                                 pendingFirstPrompt = false,
                                 packageName = provider.packageName,
                                 baseUrl = endpoint.baseUrl,
-                                manualModels = manual,
+                                manualModels = keptManual,
                             )
                         continue
                     }
@@ -571,7 +575,7 @@ public class ProviderModelCoordinator(
                             packageName = provider.packageName,
                             baseUrl = endpoint.baseUrl,
                             managedAtMs = nowMs(),
-                            manualModels = manual,
+                            manualModels = keptManual,
                         )
                     wroteConfig = true
                     changed += providerId

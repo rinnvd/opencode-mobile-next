@@ -1,12 +1,15 @@
 package io.github.eslamasabry.oc.feature.settings.presentation
 
 import io.github.eslamasabry.oc.engine.integrations.catalog.DiscoveredModel
+import io.github.eslamasabry.oc.engine.integrations.catalog.MAX_DISCOVERY_MODELS
+import io.github.eslamasabry.oc.engine.integrations.catalog.MAX_MANAGED_MODELS
 import io.github.eslamasabry.oc.engine.integrations.catalog.ModelFetchRefusal
 import io.github.eslamasabry.oc.engine.integrations.catalog.ModelProviderRefusal
 import io.github.eslamasabry.oc.engine.integrations.catalog.ProviderDiscovery
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The model picker's answers: candidates check their chat defaults, refusals keep a named notice, unknown ids drop. */
 class ModelPickerFlowTest {
@@ -72,6 +75,29 @@ class ModelPickerFlowTest {
         assertEquals(setOf("chat-1", "typed-1", "provider/missing-model"), typed.selected)
         assertEquals(setOf("typed-1", "provider/missing-model"), typed.manual)
         assertEquals(typed, typed.addedManual("provider/missing-model"))
+    }
+
+    @Test
+    fun `manual add works when discovery already hit its cap and stops at the managed cap`() {
+        assertEquals("subq/subq-savant-1.5", manualModelId("  subq/subq-savant-1.5  "))
+        val fetched =
+            List(MAX_DISCOVERY_MODELS) { DiscoveredModel("m-$it", chat = true) }
+        val ui =
+            ModelPickerUi(
+                phase = ModelPickerPhase.Candidates,
+                models = fetched,
+                selected = fetched.map { it.id }.toSet(),
+            )
+        val added = ui.addedManual("subq/subq-savant-1.5")
+        assertEquals(MAX_DISCOVERY_MODELS + 1, added.models.size)
+        assertEquals("subq/subq-savant-1.5", added.models.last().id)
+        assertTrue("subq/subq-savant-1.5" in added.selected)
+        val full =
+            ModelPickerUi(
+                phase = ModelPickerPhase.Candidates,
+                models = List(MAX_MANAGED_MODELS) { DiscoveredModel("m-$it", chat = true) },
+            )
+        assertEquals(full, full.addedManual("one-more"))
     }
 
     @Test

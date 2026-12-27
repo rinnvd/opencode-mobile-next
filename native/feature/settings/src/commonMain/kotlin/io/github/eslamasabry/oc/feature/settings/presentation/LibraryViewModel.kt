@@ -1107,7 +1107,7 @@ internal fun ModelPickerUi.addedManual(raw: String): ModelPickerUi {
     if (phase != ModelPickerPhase.Candidates) return this
     val id = manualModelId(raw) ?: return this
     val known = models.any { it.id == id }
-    if (!known && models.size >= MAX_DISCOVERY_MODELS) return this
+    if (!known && models.size >= MAX_MANAGED_MODELS) return this
     val nextModels =
         if (known) models
         else models + DiscoveredModel(id, chat = true)

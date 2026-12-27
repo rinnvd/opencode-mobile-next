@@ -266,4 +266,5 @@
     <string name="nlibModelsManualHint">Add a model the provider's list does not return.</string>
     <string name="nlibModelsManualAdd">Add</string>
     <string name="nlibModelsManualInvalid">Enter a model ID without spaces or #, up to 128 characters.</string>
+    <string name="nlibModelsManualFull">The model list is full; it can hold up to 1024 models.</string>
 </resources>
