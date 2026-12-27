@@ -52,13 +52,13 @@ public object HostScripts {
      * no native/docs yet, so a master link was a 404.
      */
     public const val UBUNTU_GUIDE_URL: String =
-        "https://github.com/$REPOSITORY/blob/927632520c06b72eb9baea236f28c7393d8c0ee3/native/docs/ubuntu-host.md"
+        "https://github.com/rinnvd/opencode-mobile-next/blob/267af5dfe056e886690446e3b7d806a86003c1fb/native/docs/ubuntu-host.md"
 
     /**
      * SHA-256 of native/docs/ubuntu-host.md as the commit in [UBUNTU_GUIDE_URL] holds it. An edit to the guide
      * changes this hash, so `HostScriptPinFilesTest` fails until the link's commit and this hash are both updated.
      */
-    public const val UBUNTU_GUIDE_SHA256: String = "65119c5f14d9f3f26b53349b4ee92a16d7801b7540ed63087a7b79197961bf2e"
+    public const val UBUNTU_GUIDE_SHA256: String = "0ab2fc1650c1100a8bcc305bd3f4cb3f5537f37abb5711aac8dd1ad38fd28ffd"
     public const val TEAM_GUIDE_URL: String = "$GUIDE_BASE/ai-team-host.md"
 
     /** First-time install on the host: the official pinned OpenCode 2 package, listening on [port]. */
