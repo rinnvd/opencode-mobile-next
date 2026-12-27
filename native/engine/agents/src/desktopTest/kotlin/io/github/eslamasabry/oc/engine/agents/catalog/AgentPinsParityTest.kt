@@ -54,14 +54,14 @@ private const val AGY = "https://storage.googleapis.com/antigravity-public/antig
  */
 internal val VERIFIED_MOVES: List<VerifiedMove> = listOf(
     VerifiedMove(
-        "opencode2", "2.4.3", "2.5.1", Packed(AgentArtifactFormat.TarGz, "package/bin/opencode"),
+        "opencode2", "2.4.3", "2.6.7", Packed(AgentArtifactFormat.TarGz, "package/bin/opencode"),
         VerifiedArtifact(
-            "$NPM/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.5.1.tgz",
-            "c9d41425539eb25d55270ef97ab8ea24275f533d34d2eb08ce7101fb41207b14", 131421417, 267832551,
+            "$NPM/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz",
+            "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7", 126946683, 264752396,
         ),
         VerifiedArtifact(
-            "$NPM/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.5.1.tgz",
-            "a8899a01c7a10c1d57d03796091e43d1d72d748b6b817c9b4806e83378e0ab53", 133651885, 274344356,
+            "$NPM/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
+            "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8", 129175642, 271288777,
         ),
     ),
     VerifiedMove(
@@ -673,28 +673,28 @@ class AgentPinsParityTest {
 
     @Test
     fun `B-AGENT-008 OpenCode 2 pins equal the verified stable downloads`() {
-        // Moved after the freeze (2.2.5 -> 2.3.2 -> 2.4.3 -> 2.5.1). Each SHA-256 is the registry tarball's, whose
+        // Moved after the freeze (2.2.5 -> 2.3.2 -> 2.4.3 -> 2.6.7). Each SHA-256 is the registry tarball's, whose
         // sha512 matches npm's published integrity; the same values pin the in-app Ubuntu install (OpenCodePins).
         val agent = AgentPins.builtIn.catalog().byId(io.github.eslamasabry.oc.engine.agents.AgentId("opencode2"))!!
         val recipe = agent.recipe!!
-        assertEquals("2.5.1", recipe.version)
+        assertEquals("2.6.7", recipe.version)
         assertEquals("opencode", recipe.executable)
         assertEquals(listOf("serve", "--hostname", "127.0.0.1"), recipe.launchArgs)
         val arm = recipe.artifacts.getValue(AgentArchitecture.Arm64)
-        assertEquals("https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.5.1.tgz", arm.url)
-        assertEquals("c9d41425539eb25d55270ef97ab8ea24275f533d34d2eb08ce7101fb41207b14", arm.sha256)
-        assertEquals(131421417L, arm.downloadBytes)
-        assertEquals(267832551L, arm.installedBytes)
+        assertEquals("https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz", arm.url)
+        assertEquals("844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7", arm.sha256)
+        assertEquals(126946683L, arm.downloadBytes)
+        assertEquals(264752396L, arm.installedBytes)
         assertEquals("package/bin/opencode", arm.archiveMember)
         assertEquals(AgentArtifactFormat.TarGz, arm.format)
         val x64 = recipe.artifacts.getValue(AgentArchitecture.X64)
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.5.1.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
             x64.url,
         )
-        assertEquals("a8899a01c7a10c1d57d03796091e43d1d72d748b6b817c9b4806e83378e0ab53", x64.sha256)
-        assertEquals(133651885L, x64.downloadBytes)
-        assertEquals(274344356L, x64.installedBytes)
+        assertEquals("c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8", x64.sha256)
+        assertEquals(129175642L, x64.downloadBytes)
+        assertEquals(271288777L, x64.installedBytes)
         assertEquals("package/bin/opencode", x64.archiveMember)
         assertEquals(AgentArtifactFormat.TarGz, x64.format)
     }

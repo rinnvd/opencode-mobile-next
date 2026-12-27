@@ -23,15 +23,15 @@ class OpenCodeNativeInstallTest {
         assertNull(Regex("^[^#\\n]*\\bnpm\\s", RegexOption.MULTILINE).find(script), "no npm command at all")
         assertNull(Regex("curl[^\\n]*\\|\\s*(ba)?sh").find(script))
         // The pins scripts/host/ubuntu-opencode.sh carries, and baseline x64.
-        assertEquals("2.5.1", ManagedRuntime.OpenCode2.pinnedVersion)
-        assertEquals("c9d41425539eb25d55270ef97ab8ea24275f533d34d2eb08ce7101fb41207b14", OpenCodePins.v2Arm64.sha256)
-        assertEquals("a8899a01c7a10c1d57d03796091e43d1d72d748b6b817c9b4806e83378e0ab53", OpenCodePins.v2X64.sha256)
+        assertEquals("2.6.7", ManagedRuntime.OpenCode2.pinnedVersion)
+        assertEquals("844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7", OpenCodePins.v2Arm64.sha256)
+        assertEquals("c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8", OpenCodePins.v2X64.sha256)
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.5.1.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
             OpenCodePins.v2X64.url,
         )
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.5.1.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz",
             OpenCodePins.v2Arm64.url,
         )
         assertEquals("package/bin/opencode", OpenCodePins.v2Arm64.member)

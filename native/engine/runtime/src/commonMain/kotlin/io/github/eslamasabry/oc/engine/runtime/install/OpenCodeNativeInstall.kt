@@ -16,14 +16,14 @@ public data class OpenCodeAssets(val arm64: OpenCodeAsset, val x64: OpenCodeAsse
 public object OpenCodePins {
     public val v2Arm64: OpenCodeAsset =
         OpenCodeAsset(
-            url = "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.5.1.tgz",
-            sha256 = "c9d41425539eb25d55270ef97ab8ea24275f533d34d2eb08ce7101fb41207b14",
+            url = "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz",
+            sha256 = "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7",
             member = "package/bin/opencode",
         )
     public val v2X64: OpenCodeAsset =
         OpenCodeAsset(
-            url = "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.5.1.tgz",
-            sha256 = "a8899a01c7a10c1d57d03796091e43d1d72d748b6b817c9b4806e83378e0ab53",
+            url = "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
+            sha256 = "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8",
             member = "package/bin/opencode",
         )
 

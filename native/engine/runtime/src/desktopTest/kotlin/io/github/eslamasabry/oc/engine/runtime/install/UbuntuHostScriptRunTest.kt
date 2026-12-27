@@ -123,7 +123,7 @@ cp "${'$'}FAKE_ROOT/release.tar.gz" "${'$'}out"
         assertTrue("got:      $archiveSha" in result.stderr)
         val asset = pinnedAsset()
         assertEquals(
-            "https://registry.npmjs.org/@opencode/${asset.replaceFirst("-2.5.1.tgz", "")}/-/$asset",
+            "https://registry.npmjs.org/@opencode/${asset.replaceFirst("-2.6.7.tgz", "")}/-/$asset",
             read("curl.log").trim(),
         )
         assertEquals(UbuntuHostScript.downloadUrl(asset), read("curl.log").trim())
@@ -224,7 +224,7 @@ cp "${'$'}FAKE_ROOT/release.tar.gz" "${'$'}out"
     }
 
     @Test
-    fun `B-LINUX-077 warm update from 2_4_3 to 2_5_1 preserves sessions, sign-in and password`() {
+    fun `B-LINUX-077 warm update from 2_4_3 to 2_6_7 preserves sessions, sign-in and password`() {
         if (shadowed) return
         existingOpenCode("2.4.3")
         val env = File(home, ".config/opencode-serve.env").apply {
@@ -238,7 +238,7 @@ cp "${'$'}FAKE_ROOT/release.tar.gz" "${'$'}out"
 
         val result = run(scriptTrustingFakeArchive(), UbuntuHostScript.Command.Update)
         assertEquals(0, result.exitCode, result.stderr)
-        assertTrue("Moving OpenCode 2.4.3 to the pinned 2.5.1" in result.stdout, result.stdout)
+        assertTrue("Moving OpenCode 2.4.3 to the pinned 2.6.7" in result.stdout, result.stdout)
         assertEquals("OPENCODE_SERVER_PASSWORD=warm-disposable-pass\n", env.readText())
         assertEquals("warm-session-db", db.readText())
         assertEquals("{\"provider\":\"synthetic\"}", auth.readText())
@@ -270,12 +270,12 @@ cp "${'$'}FAKE_ROOT/release.tar.gz" "${'$'}out"
     }
 
     @Test
-    fun `B-LINUX-077 update never downgrades a newer 2_5_2 install`() {
+    fun `B-LINUX-077 update never downgrades a newer 2_6_8 install`() {
         if (shadowed) return
-        val existing = existingOpenCode("2.5.2")
+        val existing = existingOpenCode("2.6.8")
         val result = run(scriptTrustingFakeArchive(), UbuntuHostScript.Command.Update)
         assertEquals(0, result.exitCode, result.stderr)
-        assertTrue("OpenCode 2.5.2 is already at or past the pinned 2.5.1" in result.stdout, result.stdout)
+        assertTrue("OpenCode 2.6.8 is already at or past the pinned 2.6.7" in result.stdout, result.stdout)
         assertEquals("", read("curl.log"))
         assertTrue(unitExecStart().startsWith("ExecStart=${existing.path} serve "))
     }

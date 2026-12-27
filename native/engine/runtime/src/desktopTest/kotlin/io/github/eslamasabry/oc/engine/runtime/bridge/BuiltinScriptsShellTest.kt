@@ -100,7 +100,7 @@ class BuiltinScriptsShellTest {
         assertEquals(3014, BuiltinScriptTexts.UBUNTU_SETUP.length)
         // One comparison of every hash, so a deliberate change shows all the new values at once.
         // The composed install script carries OC_REQUESTED_VERSION: its hash moves with each OpenCode pin
-        // (2.2.5 -> 2.2.6 93fcf4049, 2.2.6 -> 2.3.2 8a9d7393b6, 2.3.2 -> 2.4.3 for 3.0.4, 2.4.3 -> 2.5.1);
+        // (2.2.5 -> 2.2.6 93fcf4049, 2.2.6 -> 2.3.2 8a9d7393b6, 2.3.2 -> 2.4.3 for 3.0.4, 2.4.3 -> 2.6.7);
         // FAST_PREREQUISITES carries the Node pin (v24.22.2 -> v24.22.3 c1cc690966, v24.22.3 -> v24.23.0 for 3.0.4);
         // the texts that hold the install's logic do not change.
         // Hashed at Flutter's port (BuiltinLinux.serverPort = 4097) so the server script stays the Flutter script byte
@@ -112,7 +112,7 @@ class BuiltinScriptsShellTest {
                 "HISTORY_COPY" to "b14970782f0daaaeccb46365605ca14abdced821b839ba33da960a58163cd1c1",
                 "PHONE_CONTEXT" to "8e06d46d604a993e196664dae531f06af56050e08d2de2a1c2beeebad2888352",
                 "FAST_PREREQUISITES" to "ebdbbbe270570834433dd1ae7aaf7fcd13cda9e8efd88ad7ec47872cf34a3f3e",
-                "install" to "134c1c5343b13ae7cca26c8da518c62b6b31ffef0e699f5e82a6c5389700f279",
+                "install" to "e1d000d7460e4ee82a63ca6db15788f06346e542df430f03b46cf1b5afef2505",
                 "server" to "deac5091b852089a39d1a3ae9c115acb0a40436ad416012435b9fa7d86592fda",
             )
         val actual =
