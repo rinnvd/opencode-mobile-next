@@ -38,6 +38,8 @@ public data class ManagedModels(
     val packageName: String? = null,
     val baseUrl: String? = null,
     val managedAtMs: Long = 0,
+    /** Ids typed by hand in the picker; kept when the first-prompt recheck replaces discovered models. */
+    val manualModels: List<String> = emptyList(),
 )
 
 public data class ProviderModelState(

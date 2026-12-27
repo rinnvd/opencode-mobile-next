@@ -54,6 +54,39 @@ class ModelPickerFlowTest {
     }
 
     @Test
+    fun `candidates carry their hand-typed ids and a typed id is added and checked`() {
+        val fromDiscovery =
+            ModelPickerUi(phase = ModelPickerPhase.Loading).after(
+                ProviderDiscovery.Candidates(
+                    listOf(chat, DiscoveredModel("typed-1", true)),
+                    listOf("chat-1", "typed-1"),
+                    manual = listOf("typed-1", "gone"),
+                )
+            )
+        assertEquals(setOf("typed-1"), fromDiscovery.manual)
+        val typed = fromDiscovery.addedManual("  provider/missing-model  ")
+        assertEquals(
+            listOf(chat, DiscoveredModel("typed-1", true), DiscoveredModel("provider/missing-model", true)),
+            typed.models,
+        )
+        assertEquals(setOf("chat-1", "typed-1", "provider/missing-model"), typed.selected)
+        assertEquals(setOf("typed-1", "provider/missing-model"), typed.manual)
+        assertEquals(typed, typed.addedManual("provider/missing-model"))
+    }
+
+    @Test
+    fun `manual add ignores invalid ids and checks an existing row without duplicating it`() {
+        val ui = ModelPickerUi(phase = ModelPickerPhase.Candidates, models = listOf(chat))
+        assertEquals(ui, ui.addedManual("bad id"))
+        assertEquals(ui, ui.addedManual("bad#id"))
+        assertEquals(ui, ui.addedManual("   "))
+        val checked = ui.addedManual("chat-1")
+        assertEquals(listOf(chat), checked.models)
+        assertEquals(setOf("chat-1"), checked.selected)
+        assertEquals(setOf("chat-1"), checked.manual)
+    }
+
+    @Test
     fun `no answer at all reads as a failed fetch`() {
         val ui = ModelPickerUi(phase = ModelPickerPhase.Loading).after(null)
         assertEquals(ModelPickerPhase.Failed, ui.phase)

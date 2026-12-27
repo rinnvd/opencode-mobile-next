@@ -223,4 +223,8 @@
     <string name="nlibModelsRestarting">Перезапуск OpenCode на этом телефоне…</string>
     <string name="nlibModelsRetry">Повторить</string>
     <string name="nlibModelsCancel">Отмена</string>
+    <string name="nlibModelsManualLabel">ID модели</string>
+    <string name="nlibModelsManualHint">Добавьте модель, которой нет в списке провайдера.</string>
+    <string name="nlibModelsManualAdd">Добавить</string>
+    <string name="nlibModelsManualInvalid">Введите ID модели без пробелов и символа #, не длиннее 128 символов.</string>
 </resources>

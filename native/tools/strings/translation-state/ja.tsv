@@ -8527,6 +8527,10 @@ nlibMcpRuntime	52aa0505e9
 nlibMcpSecretValue	c68bac832e
 nlibMcpTimeout	da78dcf641
 nlibMcpUrl	6df8d3dea6
+nlibModelsManualAdd	81e1084687
+nlibModelsManualHint	d8c80e5706
+nlibModelsManualInvalid	d9a542d740
+nlibModelsManualLabel	975a286b37
 nlibNoMatch	47984d0fb2
 nlibProviders	2e075e739e
 nlibRaw	510b273538

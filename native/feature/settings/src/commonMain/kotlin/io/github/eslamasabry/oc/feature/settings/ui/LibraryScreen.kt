@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.core.common.disambiguateKeys
 import io.github.eslamasabry.oc.core.common.ids.SessionId
@@ -1722,7 +1723,21 @@ private fun modelPickerNoticeText(notice: ModelPickerNotice): String =
 private fun ModelPickerSheet(provider: IntegrationInfo, state: LibraryUi, actions: LibraryActions) {
     val picker = state.modelPicker
     val queryState = rememberTextFieldState()
+    val manualState = rememberTextFieldState()
+    var manualError by remember { mutableStateOf(false) }
     val query = queryState.text.toString().trim()
+    fun submitManual() {
+        val id = manualModelId(manualState.text.toString())
+        val known = id != null && picker.models.any { it.id == id }
+        if (id == null || (!known && picker.models.size >= MAX_DISCOVERY_MODELS)) {
+            manualError = true
+            return
+        }
+        manualError = false
+        actions.addManualModel(id)
+        manualState.edit { replace(0, length, "") }
+        queryState.edit { replace(0, length, "") }
+    }
     val searchable = picker.phase == ModelPickerPhase.Candidates || picker.phase == ModelPickerPhase.Saving
     val saving = picker.phase == ModelPickerPhase.Saving
     val visible =
@@ -1803,6 +1818,26 @@ private fun ModelPickerSheet(provider: IntegrationInfo, state: LibraryUi, action
                         stringResource(Res.string.nlibModelsReplaceNote),
                         role = TypeRole.Secondary,
                         tone = TextTone.Secondary,
+                    )
+                    KitField(
+                        manualState,
+                        stringResource(Res.string.nlibModelsManualLabel),
+                        Modifier.testTag("model-picker-manual"),
+                        kind = KitFieldKind.Mono,
+                        helper = stringResource(Res.string.nlibModelsManualHint),
+                        imeAction = ImeAction.Done,
+                        error =
+                            if (manualError)
+                                stringResource(Res.string.nlibModelsManualInvalid)
+                            else null,
+                        onSubmit = { submitManual() },
+                        onTextChanged = { manualError = false },
+                    )
+                    KitButton(
+                        stringResource(Res.string.nlibModelsManualAdd),
+                        { submitManual() },
+                        modifier = Modifier.testTag("model-picker-manual-add"),
+                        role = KitButtonRole.Secondary,
                     )
                     if (picker.models.isEmpty()) {
                         KitStateView(

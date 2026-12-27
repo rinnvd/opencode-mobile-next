@@ -220,4 +220,8 @@
     <string name="nlibModelsRestarting">正在重启这部手机上的 OpenCode…</string>
     <string name="nlibModelsRetry">重试</string>
     <string name="nlibModelsCancel">取消</string>
+    <string name="nlibModelsManualLabel">模型 ID</string>
+    <string name="nlibModelsManualHint">添加提供商列表未返回的模型。</string>
+    <string name="nlibModelsManualAdd">添加</string>
+    <string name="nlibModelsManualInvalid">输入模型 ID，不要包含空格或 #，最多 128 个字符。</string>
 </resources>

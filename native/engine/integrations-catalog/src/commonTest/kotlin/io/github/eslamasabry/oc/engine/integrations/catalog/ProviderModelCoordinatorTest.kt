@@ -324,6 +324,58 @@ class ProviderModelCoordinatorTest {
     }
 
     @Test
+    fun `save remembers hand-typed ids and the first prompt keeps them without rewriting`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("gpt-chat", "manual-chat"), listOf("manual-chat"))
+        assertEquals(listOf("manual-chat"), f.store.managed.getValue("box").manualModels)
+        f.host.sets.clear()
+        f.host.restarts = 0
+        assertEquals(ProviderPromptRefresh.Proceed, f.coordinator.beforePrompt())
+        assertFalse(f.store.managed.getValue("box").pendingFirstPrompt)
+        assertTrue(f.host.sets.isEmpty())
+        assertEquals(0, f.host.restarts)
+        assertEquals(listOf("gpt-chat", "manual-chat"), f.store.managed.getValue("box").models)
+        assertEquals(listOf("manual-chat"), f.store.managed.getValue("box").manualModels)
+    }
+
+    @Test
+    fun `first prompt keeps hand-typed ids while replacing changed discovered models`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("old-model", "my-manual"), listOf("my-manual"))
+        f.host.sets.clear()
+        f.host.restarts = 0
+        f.http.answer =
+            ModelFetch.Ok(listOf(DiscoveredModel("new-a", true), DiscoveredModel("new-b", true)))
+        assertEquals(ProviderPromptRefresh.RetryAfterReconnect, f.coordinator.beforePrompt())
+        assertEquals(
+            ProviderModelsScript.setInput("box", listOf("my-manual", "new-a", "new-b")),
+            f.host.sets.single(),
+        )
+        assertEquals(listOf("my-manual", "new-a", "new-b"), f.store.managed.getValue("box").models)
+        assertEquals(listOf("my-manual"), f.store.managed.getValue("box").manualModels)
+    }
+
+    @Test
+    fun `refresh lists saved hand-typed ids beside fetched models and keeps them selected`() = runTest {
+        val f = fixture()
+        f.coordinator.connect("box", "sk-secret")
+        f.coordinator.saveSelection("box", listOf("gpt-chat", "my-manual"), listOf("my-manual"))
+        val refreshed = f.coordinator.refresh("box") as ProviderDiscovery.Candidates
+        assertEquals(
+            listOf(
+                DiscoveredModel("my-manual", true),
+                DiscoveredModel("gpt-chat", true),
+                DiscoveredModel("embed-x", false),
+            ),
+            refreshed.models,
+        )
+        assertEquals(listOf("my-manual", "gpt-chat"), refreshed.selected)
+        assertEquals(listOf("my-manual"), refreshed.manual)
+    }
+
+    @Test
     fun `first prompt with an unchanged list clears pending and never writes or restarts`() = runTest {
         val f = fixture()
         f.coordinator.connect("box", "sk-secret")

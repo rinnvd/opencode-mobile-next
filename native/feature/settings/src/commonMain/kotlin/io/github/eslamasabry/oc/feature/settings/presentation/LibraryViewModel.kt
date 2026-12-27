@@ -138,6 +138,8 @@ public data class ModelPickerUi(
     val notice: ModelPickerNotice? = null,
     /** True when this provider already had an app-managed list before this picker opened. */
     val replacing: Boolean = false,
+    /** Ids typed by hand in this sheet; kept across the first-prompt recheck. */
+    val manual: Set<String> = emptySet(),
 )
 
 public data class LibraryUi(
@@ -256,8 +258,11 @@ public interface LibraryActions {
 
     public fun clearModels()
 
-    /** The picker's checked rows after one change (kept only for models the API returned). */
+    /** The picker's checked rows after one change (kept only for rows in the picker). */
     public fun setModelSelection(selected: Set<String>)
+
+    /** Add a typed model id that `/models` did not return, and check it. */
+    public fun addManualModel(id: String)
 
     /** Save the picked models: writes the provider's list, restarts, refreshes the catalog. */
     public fun saveModels()
@@ -785,6 +790,13 @@ public class LibraryViewModel(
         }
     }
 
+    override fun addManualModel(id: String) {
+        val picker = mutable.value.modelPicker
+        if (picker.phase != ModelPickerPhase.Candidates) return
+        val next = picker.addedManual(id)
+        if (next != picker) mutable.update { it.copy(modelPicker = next) }
+    }
+
     override fun saveModels() {
         val library = session ?: return
         val sheet = mutable.value.sheet as? LibrarySheet.ModelPicker ?: return
@@ -792,6 +804,7 @@ public class LibraryViewModel(
         if (picker.phase != ModelPickerPhase.Candidates) return
         val ids = picker.models.map { it.id }.filter { it in picker.selected }
         if (ids.isEmpty()) return
+        val manualIds = picker.manual.filter { it in ids }
         mutable.update {
             it.copy(
                 modelPicker =
@@ -801,7 +814,7 @@ public class LibraryViewModel(
         viewModelScope.launch {
             val outcome =
                 try {
-                    library.saveModels(sheet.provider.id, ids)
+                    library.saveModels(sheet.provider.id, ids, manualIds)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -1054,6 +1067,7 @@ internal fun ModelPickerUi.after(discovery: ProviderDiscovery?): ModelPickerUi =
                 models = discovery.models,
                 selected = discovery.selected.filter { it in ids }.toSet(),
                 notice = null,
+                manual = discovery.manual.filter { it in ids }.toSet(),
             )
         }
         is ProviderDiscovery.Unsupported ->
@@ -1062,6 +1076,7 @@ internal fun ModelPickerUi.after(discovery: ProviderDiscovery?): ModelPickerUi =
                 models = emptyList(),
                 selected = emptySet(),
                 notice = ModelPickerNotice.Unsupported,
+                manual = emptySet(),
             )
         is ProviderDiscovery.Failed ->
             copy(
@@ -1071,6 +1086,7 @@ internal fun ModelPickerUi.after(discovery: ProviderDiscovery?): ModelPickerUi =
                 notice =
                     if (discovery.missingKey) ModelPickerNotice.MissingKey
                     else ModelPickerNotice.Failed,
+                manual = emptySet(),
             )
         null ->
             copy(
@@ -1078,5 +1094,27 @@ internal fun ModelPickerUi.after(discovery: ProviderDiscovery?): ModelPickerUi =
                 models = emptyList(),
                 selected = emptySet(),
                 notice = ModelPickerNotice.Failed,
+                manual = emptySet(),
             )
     }
+
+/** Trims [raw] and returns a valid model id, or null when the id would be refused by the settings writer. */
+internal fun manualModelId(raw: String): String? =
+    raw.trim().takeIf { validDiscoveredModelId(it) }
+
+/** Adds a typed model id to the candidates and checks it; invalid ids and a full list leave the picker unchanged. */
+internal fun ModelPickerUi.addedManual(raw: String): ModelPickerUi {
+    if (phase != ModelPickerPhase.Candidates) return this
+    val id = manualModelId(raw) ?: return this
+    val known = models.any { it.id == id }
+    if (!known && models.size >= MAX_DISCOVERY_MODELS) return this
+    val nextModels =
+        if (known) models
+        else models + DiscoveredModel(id, chat = true)
+    return copy(
+        models = nextModels,
+        selected = selected + id,
+        manual = manual + id,
+        notice = null,
+    )
+}

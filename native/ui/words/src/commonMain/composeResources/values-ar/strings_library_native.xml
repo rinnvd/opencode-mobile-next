@@ -224,4 +224,8 @@
     <string name="nlibModelsRestarting">جارٍ إعادة تشغيل OpenCode على هذا الهاتف…</string>
     <string name="nlibModelsRetry">أعد المحاولة</string>
     <string name="nlibModelsCancel">إلغاء</string>
+    <string name="nlibModelsManualLabel">معرّف النموذج</string>
+    <string name="nlibModelsManualHint">أضف نموذجًا لا تُرجعه قائمة المزوّد.</string>
+    <string name="nlibModelsManualAdd">إضافة</string>
+    <string name="nlibModelsManualInvalid">أدخل معرّف نموذج بدون مسافات أو #، بحد أقصى 128 حرفًا.</string>
 </resources>

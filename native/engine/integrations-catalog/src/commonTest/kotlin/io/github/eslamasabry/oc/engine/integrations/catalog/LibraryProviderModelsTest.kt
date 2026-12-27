@@ -44,6 +44,7 @@ class LibraryProviderModelsTest {
         val connected = mutableListOf<Pair<String, String>>()
         val fallbacks = mutableListOf<CatalogProvider?>()
         val saved = mutableListOf<Pair<String, List<String>>>()
+        val savedManual = mutableListOf<List<String>>()
         val refreshed = mutableListOf<String>()
         val refreshFallbacks = mutableListOf<CatalogProvider?>()
         val keyRemovals = mutableListOf<String>()
@@ -73,8 +74,16 @@ class LibraryProviderModelsTest {
             return connectAnswer
         }
 
-        override suspend fun saveSelection(providerId: String, ids: List<String>): ProviderModelSave {
+        override suspend fun saveSelection(providerId: String, ids: List<String>): ProviderModelSave =
+            saveSelection(providerId, ids, emptyList())
+
+        override suspend fun saveSelection(
+            providerId: String,
+            ids: List<String>,
+            manualIds: List<String>,
+        ): ProviderModelSave {
             saved += providerId to ids
+            savedManual += manualIds
             return saveAnswer
         }
 
@@ -264,6 +273,18 @@ class LibraryProviderModelsTest {
         assertNull(absent.refreshModels("box"))
         assertNull(absent.discoverAfterKeySave("box", "sk-test"))
         assertNull(absent.providerManagedModels("box"))
+    }
+
+    @Test
+    fun `save passes hand-typed ids separately so the first-prompt recheck can keep them`() = runTest {
+        val port = Port().apply { connectAnswer = candidates }
+        val library = session(port, Ops(listing("box")))
+        assertEquals(
+            ProviderModelSave.Saved,
+            library.saveModels("box", listOf("chat-1", "typed-model"), listOf("typed-model")),
+        )
+        assertEquals(listOf("box" to listOf("chat-1", "typed-model")), port.saved)
+        assertEquals(listOf(listOf("typed-model")), port.savedManual)
     }
 
     @Test

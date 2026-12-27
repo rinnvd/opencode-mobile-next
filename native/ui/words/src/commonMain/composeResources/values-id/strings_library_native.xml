@@ -220,4 +220,8 @@
     <string name="nlibModelsRestarting">Memulai ulang OpenCode di ponsel ini…</string>
     <string name="nlibModelsRetry">Coba lagi</string>
     <string name="nlibModelsCancel">Batal</string>
+    <string name="nlibModelsManualLabel">ID model</string>
+    <string name="nlibModelsManualHint">Tambahkan model yang tidak dikembalikan oleh daftar penyedia.</string>
+    <string name="nlibModelsManualAdd">Tambah</string>
+    <string name="nlibModelsManualInvalid">Masukkan ID model tanpa spasi atau #, maksimal 128 karakter.</string>
 </resources>

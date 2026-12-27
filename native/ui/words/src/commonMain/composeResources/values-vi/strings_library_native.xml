@@ -220,4 +220,8 @@
     <string name="nlibModelsRestarting">Đang khởi động lại OpenCode trên điện thoại này…</string>
     <string name="nlibModelsRetry">Thử lại</string>
     <string name="nlibModelsCancel">Hủy</string>
+    <string name="nlibModelsManualLabel">ID mô hình</string>
+    <string name="nlibModelsManualHint">Thêm mô hình mà danh sách nhà cung cấp không trả về.</string>
+    <string name="nlibModelsManualAdd">Thêm</string>
+    <string name="nlibModelsManualInvalid">Nhập ID mô hình không có dấu cách hoặc #, tối đa 128 ký tự.</string>
 </resources>

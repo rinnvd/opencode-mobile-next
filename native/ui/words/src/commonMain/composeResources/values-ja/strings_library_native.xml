@@ -220,4 +220,8 @@
     <string name="nlibModelsRestarting">このスマートフォンでOpenCodeを再起動しています…</string>
     <string name="nlibModelsRetry">再試行</string>
     <string name="nlibModelsCancel">キャンセル</string>
+    <string name="nlibModelsManualLabel">モデルID</string>
+    <string name="nlibModelsManualHint">プロバイダーの一覧に返されないモデルを追加します。</string>
+    <string name="nlibModelsManualAdd">追加</string>
+    <string name="nlibModelsManualInvalid">スペースや # を使わず、128文字以内でモデルIDを入力してください。</string>
 </resources>

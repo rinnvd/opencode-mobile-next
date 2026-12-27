@@ -475,11 +475,15 @@ public class LibrarySession(
     }
 
     /** Writes the chosen models into this phone's settings file, restarts and waits for the catalog. */
-    public suspend fun saveModels(providerId: String, ids: List<String>): ProviderModelSave = lane.withLock {
+    public suspend fun saveModels(
+        providerId: String,
+        ids: List<String>,
+        manualIds: List<String> = emptyList(),
+    ): ProviderModelSave = lane.withLock {
         val src = current()
         val port = src?.let { providerModels?.invoke(it.profile) }
             ?: return@withLock ProviderModelSave.Refused(ProviderModelRefusal.Unavailable)
-        val outcome = port.saveSelection(providerId, ids)
+        val outcome = port.saveSelection(providerId, ids, manualIds)
         if (src.current()) refreshInside()
         outcome
     }

@@ -222,4 +222,8 @@
     <string name="nlibModelsRestarting">Riavvio di OpenCode su questo telefono…</string>
     <string name="nlibModelsRetry">Riprova</string>
     <string name="nlibModelsCancel">Annulla</string>
+    <string name="nlibModelsManualLabel">ID del modello</string>
+    <string name="nlibModelsManualHint">Aggiungi un modello che l'elenco del fornitore non restituisce.</string>
+    <string name="nlibModelsManualAdd">Aggiungi</string>
+    <string name="nlibModelsManualInvalid">Inserisci un ID di modello senza spazi o #, fino a 128 caratteri.</string>
 </resources>

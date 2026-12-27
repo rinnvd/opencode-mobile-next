@@ -14,8 +14,12 @@ import kotlinx.coroutines.sync.withLock
 
 /** What the discovery sheet shows after querying a provider's `/models` with the saved key. */
 public sealed interface ProviderDiscovery {
-    public data class Candidates(val models: List<DiscoveredModel>, val selected: List<String>) :
-        ProviderDiscovery
+    public data class Candidates(
+        val models: List<DiscoveredModel>,
+        val selected: List<String>,
+        /** Model ids typed by hand and not returned by discovery, kept selected across a recheck. */
+        val manual: List<String> = emptyList(),
+    ) : ProviderDiscovery
 
     /** The provider is not an OpenAI-compatible HTTP endpoint this app can query (or its address is invalid). */
     public data class Unsupported(val reason: ModelProviderRefusal) : ProviderDiscovery
@@ -100,6 +104,13 @@ public interface ProviderModelsPort {
     public suspend fun refresh(providerId: String, fallback: CatalogProvider? = null): ProviderDiscovery
 
     public suspend fun saveSelection(providerId: String, ids: List<String>): ProviderModelSave
+
+    /** Saves [ids] and remembers which of them were typed by hand (not returned by `/models`). */
+    public suspend fun saveSelection(
+        providerId: String,
+        ids: List<String>,
+        manualIds: List<String>,
+    ): ProviderModelSave = saveSelection(providerId, ids)
 
     public suspend fun keyRemoved(providerId: String): ProviderCleanup
 
@@ -196,6 +207,7 @@ public class ProviderModelCoordinator(
                 packageName = provider.packageName,
                 baseUrl = baseUrl,
                 managedAtMs = existing?.managedAtMs ?: nowMs(),
+                manualModels = existing?.manualModels.orEmpty(),
             )
         if (store.writeManaged(profile, state.managed + (providerId to entry)) !is Outcome.Ok) {
             return@withLock ProviderDiscovery.Failed(null)
@@ -204,7 +216,7 @@ public class ProviderModelCoordinator(
         when (val fetched = http.models(baseUrl, key)) {
             is ModelFetch.Ok -> {
                 mutableNotice.value = null
-                ProviderDiscovery.Candidates(fetched.models, defaultChatSelection(fetched.models))
+                candidatesFor(fetched.models, existing?.manualModels.orEmpty())
             }
             is ModelFetch.Refused -> {
                 mutableNotice.value =
@@ -212,6 +224,27 @@ public class ProviderModelCoordinator(
                 ProviderDiscovery.Failed(fetched.reason)
             }
         }
+    }
+
+    /** Discovery candidates plus saved hand-typed ids that the API does not return. */
+    private fun candidatesFor(
+        models: List<DiscoveredModel>,
+        manual: List<String>,
+    ): ProviderDiscovery.Candidates {
+        val fetchedIds = models.map { it.id }.toSet()
+        val extra =
+            manual
+                .filter { it !in fetchedIds && validDiscoveredModelId(it) }
+                .distinct()
+                .map { DiscoveredModel(it, chat = true) }
+        val all = (extra + models).take(MAX_DISCOVERY_MODELS)
+        val known = all.map { it.id }.toSet()
+        val selected =
+            (extra.map { it.id } + defaultChatSelection(models))
+                .filter { it in known }
+                .distinct()
+                .take(MAX_DISCOVERY_MODELS)
+        return ProviderDiscovery.Candidates(all, selected, extra.map { it.id })
     }
 
     private suspend fun finishUnsupported(
@@ -244,9 +277,9 @@ public class ProviderModelCoordinator(
                 ?: return@withLock ProviderDiscovery.Unsupported(ModelProviderRefusal.UnsupportedProvider)
         val endpoint = modelProviderEndpoint(provider)
         endpoint.refusal?.let { return@withLock ProviderDiscovery.Unsupported(it) }
+        val managed = state.managed[providerId]?.manualModels.orEmpty()
         when (val fetched = http.models(requireNotNull(endpoint.baseUrl), key)) {
-            is ModelFetch.Ok ->
-                ProviderDiscovery.Candidates(fetched.models, defaultChatSelection(fetched.models))
+            is ModelFetch.Ok -> candidatesFor(fetched.models, managed)
             is ModelFetch.Refused -> ProviderDiscovery.Failed(fetched.reason)
         }
     }
@@ -254,6 +287,12 @@ public class ProviderModelCoordinator(
     override suspend fun saveSelection(
         providerId: String,
         ids: List<String>,
+    ): ProviderModelSave = saveSelection(providerId, ids, emptyList())
+
+    override suspend fun saveSelection(
+        providerId: String,
+        ids: List<String>,
+        manualIds: List<String>,
     ): ProviderModelSave = lane.withLock {
         val wanted = ids.distinct()
         if (wanted.isEmpty()) return@withLock ProviderModelSave.EmptySelection
@@ -297,6 +336,7 @@ public class ProviderModelCoordinator(
                 packageName = packageName,
                 baseUrl = baseUrl,
                 managedAtMs = nowMs(),
+                manualModels = manualIds.map { it.trim() }.filter { it in wanted }.distinct(),
             )
         val managed = store.read(profile).managed + (providerId to entry)
         if (store.writeManaged(profile, managed) !is Outcome.Ok) {
@@ -477,12 +517,24 @@ public class ProviderModelCoordinator(
                             ProviderModelNotice(providerId, ProviderModelNoticeKind.ModelsNotUpdated)
                         continue
                     }
-                    if (auto == entry.models) {
+                    val manual =
+                        entry.manualModels.filter { it in entry.models && validDiscoveredModelId(it) }
+                    val keep = (manual + auto).toSet()
+                    val merged =
+                        buildList {
+                            for (id in entry.models) if (id in keep) add(id)
+                            for (id in auto) {
+                                if (size >= MAX_DISCOVERY_MODELS) break
+                                if (id !in this) add(id)
+                            }
+                        }
+                    if (merged == entry.models) {
                         updated[providerId] =
                             entry.copy(
                                 pendingFirstPrompt = false,
                                 packageName = provider.packageName,
                                 baseUrl = endpoint.baseUrl,
+                                manualModels = manual,
                             )
                         continue
                     }
@@ -497,7 +549,7 @@ public class ProviderModelCoordinator(
                         }
                         freshPrior = read.value
                     }
-                    val written = writeSet(modelHost, providerId, auto)
+                    val written = writeSet(modelHost, providerId, merged)
                     if (written != ProviderModelsWrite.Saved) {
                         clear()
                         mutableNotice.value =
@@ -513,12 +565,13 @@ public class ProviderModelCoordinator(
                     }
                     updated[providerId] =
                         entry.copy(
-                            models = auto,
+                            models = merged,
                             pendingFirstPrompt = false,
                             retriesLeft = 1,
                             packageName = provider.packageName,
                             baseUrl = endpoint.baseUrl,
                             managedAtMs = nowMs(),
+                            manualModels = manual,
                         )
                     wroteConfig = true
                     changed += providerId
