@@ -1,0 +1,50 @@
+# Rust Markdown core and host Python helpers (control-plane front) checks that do not need Gradle.
+name: Native tools
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feat/root-bridge"
+      - "native/ci-*"
+    paths:
+      - "native/core/markdown/rust/**"
+      - "native/core/markdown/src/**"
+      - "native/ui/kit-chat/src/**"
+      - "tool/host/cp_front/**"
+      - "scripts/byo-host/**"
+      - ".github/workflows/native-tools.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust-markdown:
+    name: Rust Markdown core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native/core/markdown/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version || rustup component add clippy
+      - name: Unit tests
+        run: cargo test --release --offline --features std
+      - name: Clippy
+        run: cargo clippy --release --offline --all-targets -- -D warnings
+      - name: Host release build (no_std default features)
+        run: cargo build --release --offline
+
+  host-front:
+    name: Host front tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Front unit and merge tests
+        run: python3 -m unittest discover -s tool/host/cp_front/tests -p 'test_*.py' -v

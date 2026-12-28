@@ -33,7 +33,13 @@ FIXTURE_DIR = HERE.parents[2] / "qa" / "gascity_fixture"
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(FIXTURE_DIR))
 
-import fixture_server as fx  # noqa: E402
+try:
+    import fixture_server as fx  # noqa: E402
+except ModuleNotFoundError:
+    # The recorded Gas City fixture server (tool/qa/gascity_fixture) is not part
+    # of every checkout; the front tests that need it skip instead of failing
+    # test discovery for the whole file.
+    fx = None
 import front  # noqa: E402
 
 FAKE_WHOIS = f"{sys.executable} {HERE / 'fake_whois.py'} --json"
@@ -562,6 +568,7 @@ class LoggingTests(FrontCase):
             self.assertNotIn(forbidden, joined)
 
 
+@unittest.skipIf(fx is None, "tool/qa/gascity_fixture/fixture_server.py is not available")
 class FixtureIntegrationTests(unittest.TestCase):
     """The front in front of the recorded Gas City fixture (tool/qa/gascity_fixture)."""
 
