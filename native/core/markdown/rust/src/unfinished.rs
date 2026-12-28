@@ -45,12 +45,15 @@ fn fence_find(line: &[u16]) -> Option<(&[u16], &[u16])> {
     Some((marker, rest))
 }
 
-pub(crate) fn in_open_fence(before: &[u16], last: &[u16]) -> bool {
-    if !contains_str(before, "```") && !contains_str(before, "~~~") {
+pub(crate) fn in_open_fence_lines(lines: &[&[u16]], last: &[u16]) -> bool {
+    if !lines
+        .iter()
+        .any(|line| line.contains(&0x60) || line.contains(&0x7E))
+    {
         return fence_find(last).is_some();
     }
     let mut open: Option<Vec<u16>> = None;
-    for line in split_lines(before) {
+    for line in lines {
         let Some((marker, rest)) = fence_find(line) else {
             continue;
         };
@@ -82,12 +85,11 @@ pub(crate) fn close_last(
         return last.to_vec();
     }
     if let Some(prev) = previous {
-        if trim_start(last).starts_with(&[0x7C]) {
-            if trim_start(prev).starts_with(&[0x7C])
-                && last.iter().filter(|&&c| c == 0x7C).count() < 2
-            {
-                return Vec::new();
-            }
+        if trim_start(last).starts_with(&[0x7C])
+            && trim_start(prev).starts_with(&[0x7C])
+            && last.iter().filter(|&&c| c == 0x7C).count() < 2
+        {
+            return Vec::new();
         }
     }
     close_line(last)

@@ -24,10 +24,13 @@ public object KitMdSource {
         if (text.isEmpty()) return persistentListOf()
         // Keys by position, not by offset: a streaming row re-parses as it grows (a paragraph that becomes a list
         // item, an unfinished mark), and its reveal state must stay the same one, never orphaned mid-reveal.
-        return MarkdownBlocks.parse(key, text, streaming)
-            .mapNotNull(::toKit)
-            .mapIndexed { i, b -> rekey(b, "$key#$i") }
-            .toImmutableList()
+        val parsed = MarkdownBlocks.parse(key, text, streaming)
+        if (parsed.isEmpty()) return persistentListOf()
+        val out = ArrayList<KitMdBlock>(parsed.size)
+        for (i in parsed.indices) {
+            toKit(parsed[i], "$key#$i")?.let { out += it }
+        }
+        return out.toImmutableList()
     }
 
     /**
@@ -40,50 +43,43 @@ public object KitMdSource {
 
     private val LINE_LEAD = Regex("""^(?:#{1,6}\s+|>\s?|[-*+]\s+|\d{1,9}[.)]\s+)+""")
 
-    private fun rekey(b: KitMdBlock, key: String): KitMdBlock =
-        when (b) {
-            is KitMdBlock.Prose -> b.copy(key = key)
-            is KitMdBlock.Heading -> b.copy(key = key)
-            is KitMdBlock.Quote -> b.copy(key = key, children = rekeyChildren(b.children, key))
-            is KitMdBlock.ListItem -> b.copy(key = key, children = rekeyChildren(b.children, key))
-            is KitMdBlock.Code -> b.copy(key = key)
-            is KitMdBlock.Table -> b.copy(key = key)
-            is KitMdBlock.Rule -> b.copy(key = key)
-            is KitMdBlock.Pictures -> b.copy(key = key)
-            is KitMdBlock.Agent -> b.copy(key = key)
+    private fun children(children: ImmutableList<Block>, key: String): ImmutableList<KitMdBlock> {
+        if (children.isEmpty()) return persistentListOf()
+        val out = ArrayList<KitMdBlock>(children.size)
+        for (i in children.indices) {
+            toKit(children[i], "$key:$i")?.let { out += it }
         }
+        return out.toImmutableList()
+    }
 
-    private fun rekeyChildren(children: ImmutableList<KitMdBlock>, key: String): ImmutableList<KitMdBlock> =
-        children.mapIndexed { i, child -> rekey(child, "$key:$i") }.toImmutableList()
-
-    private fun toKit(b: Block): KitMdBlock? =
+    private fun toKit(b: Block, key: String): KitMdBlock? =
         when (b) {
-            is Block.Prose -> KitMdBlock.Prose(b.key, inlines(b.inlines))
-            is Block.Heading -> KitMdBlock.Heading(b.key, b.level, inlines(b.inlines))
-            is Block.Quote -> KitMdBlock.Quote(b.key, b.children.mapNotNull(::toKit).toImmutableList())
+            is Block.Prose -> KitMdBlock.Prose(key, inlines(b.inlines))
+            is Block.Heading -> KitMdBlock.Heading(key, b.level, inlines(b.inlines))
+            is Block.Quote -> KitMdBlock.Quote(key, children(b.children, key))
             is Block.ListItem ->
                 KitMdBlock.ListItem(
-                    b.key,
+                    key,
                     b.ordered,
                     b.number,
                     b.depth,
                     inlines(b.inlines),
                     checked = b.checked,
-                    children = b.children.mapNotNull(::toKit).toImmutableList(),
+                    children = children(b.children, key),
                 )
-            is Block.Code -> KitMdBlock.Code(b.key, b.info, b.text, b.open)
+            is Block.Code -> KitMdBlock.Code(key, b.info, b.text, b.open)
             is Block.Table ->
                 KitMdBlock.Table(
-                    b.key,
+                    key,
                     b.header.map(::inlines).toImmutableList(),
                     b.aligns.map(::align).toImmutableList(),
                     b.rows.map { r -> r.map(::inlines).toImmutableList() }.toImmutableList(),
                 )
-            is Block.Rule -> KitMdBlock.Rule(b.key)
-            is Block.PictureGroup -> KitMdBlock.Pictures(b.key, b.pictures.mapNotNull(::picture).toImmutableList())
+            is Block.Rule -> KitMdBlock.Rule(key)
+            is Block.PictureGroup -> KitMdBlock.Pictures(key, b.pictures.mapNotNull(::picture).toImmutableList())
             is Block.AgentBlock ->
                 KitMdBlock.Agent(
-                    b.key,
+                    key,
                     when (b.type) {
                         AgentBlockType.Choices -> KitAgentKind.Choices
                         AgentBlockType.Checklist -> KitAgentKind.Checklist
@@ -130,10 +126,14 @@ public object KitMdSource {
                             else pic.url?.let { KitSpanKind.Link(it) }
                         }
                     } ?: return@mapNotNull null
-                KitSpan(shift(s.start), shift(s.end), kind)
+                if (inserts.isEmpty()) {
+                    KitSpan(s.start, s.end, kind)
+                } else {
+                    KitSpan(shift(s.start), shift(s.end), kind)
+                }
             }
         // The placeholder is drawn as a small frame glyph, so a sentence never shows an empty box.
-        val text = i.text.replace(PLACEHOLDER, FRAME)
+        val text = if (i.text.indexOf(PLACEHOLDER) >= 0) i.text.replace(PLACEHOLDER, FRAME) else i.text
         if (inserts.isEmpty()) return KitInlines(text, spans.toImmutableList())
         val out = StringBuilder(text.length + inserts.sumOf { it.second.length })
         var next = 0

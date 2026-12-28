@@ -238,11 +238,20 @@ impl<'a> InlineScan<'a> {
         self.nodes.push(Node::Atom { text, spans });
     }
 
+    #[inline]
+    fn picture_at(&self, i: usize) -> Option<&Picture> {
+        if self.pictures.is_empty() {
+            None
+        } else {
+            self.pictures.get(&i)
+        }
+    }
+
     fn scan(&mut self) {
         let mut i = self.start;
         while i < self.end {
             let c = self.src[i];
-            if let Some(picture) = self.pictures.get(&i) {
+            if let Some(picture) = self.picture_at(i) {
                 self.atom(
                     vec![PLACEHOLDER],
                     vec![Span {
@@ -255,7 +264,7 @@ impl<'a> InlineScan<'a> {
             } else if c == 0x5C
                 && i + 1 < self.end
                 && is_ascii_punct(self.src[i + 1])
-                && !self.pictures.contains_key(&(i + 1))
+                && self.picture_at(i + 1).is_none()
             {
                 self.pending.push(self.src[i + 1]);
                 i += 2;
@@ -396,7 +405,7 @@ impl<'a> InlineScan<'a> {
             let c = self.src[j];
             if is_ws(c)
                 || matches!(c, 0x3C | 0x3E | 0x5B | 0x5D | 0x60)
-                || self.pictures.contains_key(&j)
+                || self.picture_at(j).is_some()
             {
                 break;
             }
@@ -660,7 +669,8 @@ impl<'a> InlineScan<'a> {
     }
 
     fn pair_emphasis(&mut self) {
-        let mut bottom: BTreeMap<(u16, bool, i32), isize> = BTreeMap::new();
+        // Key: (marker char among * _ ~, can_open, orig % 3) -> 18 fixed slots (no map allocation).
+        let mut bottom = [-1isize; 18];
         let mut ci = 0usize;
         while ci < self.nodes.len() {
             let (
@@ -681,8 +691,15 @@ impl<'a> InlineScan<'a> {
                 ci += 1;
                 continue;
             }
-            let key = (closer_ch, closer_can_open, closer_orig % 3);
-            let floor = *bottom.get(&key).unwrap_or(&-1);
+            let marker_slot = match closer_ch {
+                0x2A => 0usize,
+                0x5F => 1,
+                _ => 2,
+            };
+            let key = marker_slot * 6
+                + if closer_can_open { 3 } else { 0 }
+                + (closer_orig.rem_euclid(3)) as usize;
+            let floor = bottom[key];
             let mut oi = ci as isize - 1;
             let mut found: isize = -1;
             while oi > floor {
@@ -703,7 +720,7 @@ impl<'a> InlineScan<'a> {
                 oi -= 1;
             }
             if found < 0 {
-                bottom.insert(key, ci as isize - 1);
+                bottom[key] = ci as isize - 1;
                 if let Node::Delim(d) = &mut self.nodes[ci] {
                     if !closer_can_open {
                         d.active = false;
@@ -717,9 +734,7 @@ impl<'a> InlineScan<'a> {
                 Node::Delim(o) => o.count,
                 _ => 0,
             };
-            let use_n = if closer_ch == 0x7E {
-                2
-            } else if opener_count >= 2 && closer_count >= 2 {
+            let use_n = if closer_ch == 0x7E || (opener_count >= 2 && closer_count >= 2) {
                 2
             } else {
                 1
@@ -742,8 +757,8 @@ impl<'a> InlineScan<'a> {
             if let Node::Delim(c) = &mut self.nodes[ci] {
                 c.count -= use_n;
             }
-            for k in found + 1..ci {
-                if let Node::Delim(d) = &mut self.nodes[k] {
+            for node in self.nodes.iter_mut().take(ci).skip(found + 1) {
+                if let Node::Delim(d) = node {
                     d.active = false;
                 }
             }
@@ -755,15 +770,15 @@ impl<'a> InlineScan<'a> {
     }
 
     fn is_whitespace(&self, i: usize) -> bool {
-        !self.pictures.contains_key(&i) && is_ws(self.src[i])
+        self.picture_at(i).is_none() && is_ws(self.src[i])
     }
 
     fn is_punctuation(&self, i: usize) -> bool {
-        !self.pictures.contains_key(&i) && is_punct(self.src[i])
+        self.picture_at(i).is_none() && is_punct(self.src[i])
     }
 
     fn is_ascii_word(&self, i: usize) -> bool {
-        if self.pictures.contains_key(&i) {
+        if self.picture_at(i).is_some() {
             return true;
         }
         let c = self.src[i];
@@ -789,7 +804,18 @@ fn without_break_mark(line: &[u16]) -> &[u16] {
 }
 
 fn parse_line(src: &[u16], out: &mut Vec<u16>, spans: &mut Vec<Span>) {
-    let mut masked: Vec<u16> = src.to_vec();
+    // Plain prose (no inline mark, entity, escape, label, code, URL or picture) needs no scanner
+    // nodes, allocations or span sorting: it is copied straight into the output.
+    if !src
+        .iter()
+        .any(|&c| matches!(c, 0x5C | 0x60 | 0x26 | 0x3C | 0x5B | 0x2A | 0x5F | 0x7E))
+        && !contains_str(src, "http://")
+        && !contains_str(src, "https://")
+    {
+        out.extend_from_slice(src);
+        return;
+    }
+    let mut masked: Option<Vec<u16>> = None;
     let mut pictures: BTreeMap<usize, Picture> = BTreeMap::new();
     if contains_str(src, "![") {
         let parts = scan_pictures(src);
@@ -803,10 +829,11 @@ fn parse_line(src: &[u16], out: &mut Vec<u16>, spans: &mut Vec<Span>) {
                     text.extend_from_slice(&t);
                 }
             }
-            masked = text;
+            masked = Some(text);
         }
     }
-    let mut scan = InlineScan::new(&masked, 0, masked.len(), &pictures, true);
+    let masked = masked.as_deref().unwrap_or(src);
+    let mut scan = InlineScan::new(masked, 0, masked.len(), &pictures, true);
     scan.run();
     scan.write_to(out, spans);
 }
@@ -815,22 +842,32 @@ pub fn parse_inlines(source: &[u16]) -> Inlines {
     if source.is_empty() {
         return Inlines::empty();
     }
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(source.len());
     let mut spans: Vec<Span> = Vec::new();
-    let lines = split_lines(source);
-    let last = lines.len() - 1;
-    for (i, raw) in lines.iter().enumerate() {
-        if i > 0 {
+    let mut pos = 0usize;
+    let mut first_line = true;
+    loop {
+        if !first_line {
             out.push(NL);
         }
-        let line = if i < last {
-            without_break_mark(raw)
-        } else {
+        let end = index_of_char_from(source, NL, pos).unwrap_or(source.len());
+        let is_last = end == source.len();
+        let raw = &source[pos..end];
+        let line = if is_last {
             raw
+        } else {
+            without_break_mark(raw)
         };
         parse_line(line, &mut out, &mut spans);
+        if is_last {
+            break;
+        }
+        pos = end + 1;
+        first_line = false;
     }
-    spans.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
+    if spans.len() > 1 {
+        spans.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
+    }
     Inlines { text: out, spans }
 }
 

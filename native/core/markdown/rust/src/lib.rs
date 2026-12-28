@@ -21,7 +21,11 @@ use alloc::vec::Vec;
 /// Parses `text` and returns the binary encoding decoded by `NativeMarkdownCodec` on the Kotlin side.
 pub fn parse_to_bytes(part_id: &[u16], text: &[u16], streaming: bool) -> Vec<u8> {
     let blocks = block::parse_document(part_id, text, streaming);
-    codec::encode_blocks(&blocks)
+    // The compact tree is typically about 2-2.6 bytes per source code unit; reserving avoids
+    // repeatedly growing the output buffer while encoding large blocks.
+    let mut out = Vec::with_capacity(text.len().saturating_mul(3).saturating_add(128));
+    codec::encode_blocks_into(&blocks, &mut out);
+    out
 }
 
 #[cfg(all(not(feature = "std"), not(test)))]
@@ -71,3 +75,6 @@ mod allocator {
 #[cfg(all(not(feature = "std"), not(test)))]
 #[no_mangle]
 pub extern "C" fn rust_eh_personality() {}
+
+#[cfg(test)]
+mod tests;

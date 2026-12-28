@@ -1,5 +1,6 @@
 package io.github.eslamasabry.oc.core.markdown
 
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
@@ -9,7 +10,7 @@ import kotlinx.collections.immutable.toImmutableList
  * block's start offset, exactly as `BlockParser` does.
  */
 internal object NativeMarkdownCodec {
-    fun decode(partId: String, bytes: ByteArray): List<Block> = Reader(bytes, partId).blocks()
+    fun decode(partId: String, bytes: ByteArray): ImmutableList<Block> = Reader(bytes, partId).blocks()
 
     private class Reader(private val bytes: ByteArray, private val partId: String) {
         private var at = 0
@@ -44,14 +45,25 @@ internal object NativeMarkdownCodec {
             }
 
         private fun string(): String {
-            val len = varint()
-            require(len >= 0 && at + len * 2 <= bytes.size) { "truncated string" }
-            val chars = CharArray(len)
-            for (i in 0 until len) {
-                val lo = bytes[at++].toInt() and 0xFF
-                val hi = bytes[at++].toInt() and 0xFF
-                chars[i] = ((hi shl 8) or lo).toChar()
+            var len = 0
+            var shift = 0
+            while (true) {
+                require(shift < 35) { "invalid varint" }
+                val b = byte()
+                len = len or ((b and 0x7F) shl shift)
+                if (b and 0x80 == 0) break
+                shift += 7
             }
+            var pos = at
+            require(len >= 0 && pos + len * 2 <= bytes.size) { "truncated string" }
+            val chars = CharArray(len)
+            var i = 0
+            while (i < len) {
+                val lo = bytes[pos++].toInt() and 0xFF
+                val hi = bytes[pos++].toInt() and 0xFF
+                chars[i++] = ((hi shl 8) or lo).toChar()
+            }
+            at = pos
             return String(chars)
         }
 
@@ -75,6 +87,7 @@ internal object NativeMarkdownCodec {
         private fun inlines(): Inlines {
             val text = string()
             val count = varint()
+            if (count == 0) return Inlines(text, persistentListOf())
             val spans = ArrayList<InlineSpan>(count)
             repeat(count) {
                 val start = varint()
@@ -97,11 +110,12 @@ internal object NativeMarkdownCodec {
 
         private fun key(start: Int): String = "$partId:$start"
 
-        fun blocks(): List<Block> {
+        fun blocks(): ImmutableList<Block> {
             val count = varint()
+            if (count == 0) return persistentListOf()
             val out = ArrayList<Block>(count)
             repeat(count) { out += block() }
-            return out
+            return out.toImmutableList()
         }
 
         private fun block(): Block {
@@ -114,14 +128,14 @@ internal object NativeMarkdownCodec {
                     val level = varint()
                     Block.Heading(key, start, end, level, inlines())
                 }
-                3 -> Block.Quote(key, start, end, blocks().toImmutableList())
+                3 -> Block.Quote(key, start, end, blocks())
                 4 -> {
                     val ordered = bool()
                     val number = optInt()
                     val depth = varint()
                     val firstInList = bool()
                     val inlines = inlines()
-                    val children = blocks().toImmutableList()
+                    val children = blocks()
                     val checked = optBool()
                     Block.ListItem(key, start, end, ordered, number, depth, firstInList, inlines, children, checked)
                 }
@@ -134,9 +148,13 @@ internal object NativeMarkdownCodec {
                     Block.Code(key, start, end, info, text, copyText, open, if (whole) CodeKind.WholePart else CodeKind.Fence)
                 }
                 6 -> {
-                    val headers = List(varint()) { inlines() }.toImmutableList()
-                    val aligns =
-                        List(varint()) {
+                    val headerCount = varint()
+                    val headers = ArrayList<Inlines>(headerCount)
+                    repeat(headerCount) { headers += inlines() }
+                    val alignCount = varint()
+                    val aligns = ArrayList<Align>(alignCount)
+                    repeat(alignCount) {
+                        aligns +=
                             when (byte()) {
                                 0 -> Align.None
                                 1 -> Align.Start
@@ -144,16 +162,29 @@ internal object NativeMarkdownCodec {
                                 3 -> Align.End
                                 else -> throw IllegalArgumentException("invalid align")
                             }
-                        }.toImmutableList()
-                    val rows =
-                        List(varint()) {
-                            List(varint()) { inlines() }.toImmutableList()
-                        }.toImmutableList()
-                    Block.Table(key, start, end, headers, aligns, rows)
+                    }
+                    val rowCount = varint()
+                    val rows = ArrayList<ImmutableList<Inlines>>(rowCount)
+                    repeat(rowCount) {
+                        val cellCount = varint()
+                        val cells = ArrayList<Inlines>(cellCount)
+                        repeat(cellCount) { cells += inlines() }
+                        rows += if (cellCount == 0) persistentListOf() else cells.toImmutableList()
+                    }
+                    Block.Table(
+                        key,
+                        start,
+                        end,
+                        if (headerCount == 0) persistentListOf() else headers.toImmutableList(),
+                        if (alignCount == 0) persistentListOf() else aligns.toImmutableList(),
+                        if (rowCount == 0) persistentListOf() else rows.toImmutableList(),
+                    )
                 }
                 7 -> {
-                    val pictures = List(varint()) { picture() }.toImmutableList()
-                    Block.PictureGroup(key, start, end, pictures)
+                    val count = varint()
+                    val pictures = ArrayList<MarkdownPicture>(count)
+                    repeat(count) { pictures += picture() }
+                    Block.PictureGroup(key, start, end, if (count == 0) persistentListOf() else pictures.toImmutableList())
                 }
                 8 -> {
                     val type =
@@ -163,8 +194,10 @@ internal object NativeMarkdownCodec {
                             2 -> AgentBlockType.Command
                             else -> throw IllegalArgumentException("invalid agent block type")
                         }
-                    val items = List(varint()) { AgentItem(string(), optBool()) }.toImmutableList()
-                    Block.AgentBlock(key, start, end, type, items)
+                    val count = varint()
+                    val items = ArrayList<AgentItem>(count)
+                    repeat(count) { items += AgentItem(string(), optBool()) }
+                    Block.AgentBlock(key, start, end, type, if (count == 0) persistentListOf() else items.toImmutableList())
                 }
                 9 -> Block.Rule(key, start, end)
                 else -> throw IllegalArgumentException("invalid block tag")

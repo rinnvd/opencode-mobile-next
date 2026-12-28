@@ -17,6 +17,14 @@ fn put_uvarint(out: &mut Vec<u8>, mut v: u32) {
 fn put_str(out: &mut Vec<u8>, s: &[u16]) {
     // UTF-16 code units, little endian, length in code units.
     put_uvarint(out, s.len() as u32);
+    #[cfg(target_endian = "little")]
+    {
+        // SAFETY: a `&[u16]` is `len * 2` readable bytes; the little-endian byte order matches the
+        // codec's low-byte-first format.
+        let bytes = unsafe { core::slice::from_raw_parts(s.as_ptr() as *const u8, s.len() * 2) };
+        out.extend_from_slice(bytes);
+    }
+    #[cfg(not(target_endian = "little"))]
     for &c in s {
         out.push((c & 0xFF) as u8);
         out.push((c >> 8) as u8);
@@ -193,8 +201,6 @@ fn put_block(out: &mut Vec<u8>, b: &Block) {
     }
 }
 
-pub fn encode_blocks(blocks: &[Block]) -> Vec<u8> {
-    let mut out = Vec::new();
-    put_blocks(&mut out, blocks);
-    out
+pub fn encode_blocks_into(blocks: &[Block], out: &mut Vec<u8>) {
+    put_blocks(out, blocks);
 }

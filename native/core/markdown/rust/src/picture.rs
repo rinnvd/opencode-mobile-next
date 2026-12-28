@@ -24,7 +24,7 @@ fn match_segments_after_prefix(rest: &[u16]) -> bool {
         {
             return false;
         }
-        if digits.iter().any(|&c| c == 0x3A) {
+        if digits.contains(&0x3A) {
             return false;
         }
         body = &rest[..colon];
@@ -101,7 +101,7 @@ pub fn looks_like_bare_file_name(s: &[u16]) -> bool {
         if digits.is_empty()
             || digits.len() > 6
             || !digits.iter().all(|&c| (0x30..=0x39).contains(&c))
-            || s[colon + 1..].iter().any(|&c| c == 0x3A)
+            || s[colon + 1..].contains(&0x3A)
         {
             return false;
         }
@@ -190,7 +190,7 @@ fn image_extension_at_end(path: &[u16]) -> bool {
 }
 
 fn percent_decode(text: &[u16]) -> Option<Vec<u16>> {
-    if !text.iter().any(|&c| c == 0x25) {
+    if !text.contains(&0x25) {
         return Some(text.to_vec());
     }
     let mut bytes = Vec::new();
@@ -623,7 +623,3 @@ pub fn without_unfinished(line: &[u16]) -> Vec<u16> {
     }
     line.to_vec()
 }
-
-// Keep warnings about the unused preview array out of release builds.
-#[allow(dead_code)]
-fn _unused(_: Option<(Vec<u16>, Option<i32>, Option<Vec<u16>>, Vec<u16>)>) {}

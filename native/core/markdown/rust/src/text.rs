@@ -24,8 +24,33 @@ pub fn contains(hay: &[u16], needle: &[u16]) -> bool {
 }
 
 pub fn contains_str(hay: &[u16], needle: &str) -> bool {
-    let pat: Vec<u16> = needle.encode_utf16().collect();
-    contains(hay, &pat)
+    if needle.is_ascii() {
+        let bytes = needle.as_bytes();
+        if bytes.is_empty() {
+            return true;
+        }
+        if bytes.len() > hay.len() {
+            return false;
+        }
+        let first = bytes[0] as u16;
+        let last = hay.len() - bytes.len();
+        let mut i = 0;
+        while i <= last {
+            if hay[i] == first
+                && hay[i..i + bytes.len()]
+                    .iter()
+                    .zip(bytes)
+                    .all(|(&c, &b)| c == b as u16)
+            {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    } else {
+        let pat: Vec<u16> = needle.encode_utf16().collect();
+        contains(hay, &pat)
+    }
 }
 
 /// First index `>= from` of `needle` in `hay`.

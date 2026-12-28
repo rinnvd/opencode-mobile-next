@@ -40,7 +40,20 @@ both ABIs are present in the APK and 16 KB LOAD-aligned.
 
 ## Tests
 
+```sh
+cargo test --release --offline --features std
+cargo clippy --release --offline --all-targets -- -D warnings
+```
+
+- Rust unit tests cover blocks, inline spans, code fences/lists/quotes, streaming, comments and the binary header.
 - Kotlin parser tests live in `:core:markdown` (`commonTest`).
 - The host differential oracle compares Rust JNI output decoded by `NativeMarkdownCodec` against the Kotlin parser on
   fixed and fuzz inputs.
 - Benchmarks compare Kotlin fallback, JNI parse + encode, binary decode, and full `MarkdownBlocks.parse` cost.
+
+## Performance notes
+
+- Ordinary lines borrow their range of the input buffer; only streaming-drawn or comment-blanked lines are owned.
+- `ParseLines::line()`/`raw_line()` return slices instead of cloning a `Vec` on every scanner access.
+- Plain inline lines without marks/links bypass the scanner, and inline/delimiter bookkeeping avoids per-line maps.
+- The JNI bridge parses pinned Java strings in place and writes UTF-16 strings with a pre-sized output buffer.

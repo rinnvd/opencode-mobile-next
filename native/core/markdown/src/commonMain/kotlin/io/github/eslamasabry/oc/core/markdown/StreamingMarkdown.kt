@@ -245,10 +245,10 @@ public class StreamingMarkdown(
 public object MarkdownBlocks {
     /** The blocks of a finished (or, with [streaming], still growing) [text]. */
     public fun parse(partId: String, text: String, streaming: Boolean = false): ImmutableList<Block> =
-        decodeNative(partId, text, streaming)?.toImmutableList()
+        decodeNative(partId, text, streaming)
             ?: StreamingMarkdown(partId, streaming).apply { replaceAll(text) }.blocks
 
-    private fun decodeNative(partId: String, text: String, streaming: Boolean): List<Block>? {
+    private fun decodeNative(partId: String, text: String, streaming: Boolean): ImmutableList<Block>? {
         val bytes = parseMarkdownNative(partId, text, streaming) ?: return null
         return try {
             NativeMarkdownCodec.decode(partId, bytes)
