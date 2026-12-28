@@ -357,6 +357,15 @@ def receipt_of(record: dict[str, Any]) -> dict[str, Any]:
 # -- upstream ----------------------------------------------------------------
 
 
+class _NoDelayHTTPConnection(HTTPConnection):
+    """HTTPConnection with Nagle off: headers and body are separate writes on loopback."""
+
+    def connect(self) -> None:
+        super().connect()
+        if self.sock is not None:
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+
 class Upstream:
     """The loopback supervisor."""
 
@@ -371,7 +380,7 @@ class Upstream:
 
     def connect(self, timeout: float = UPSTREAM_TIMEOUT) -> HTTPConnection:
         """A fresh connection (one per proxied request; streams hold theirs)."""
-        return HTTPConnection(self.host, self.port, timeout=timeout)
+        return _NoDelayHTTPConnection(self.host, self.port, timeout=timeout)
 
     def get_json(self, path: str) -> Any:
         """One GET, JSON-decoded; raises ConfigError when it fails."""
@@ -1172,6 +1181,7 @@ class Handler(BaseHTTPRequestHandler):
     """Gates by identity, then proxies or answers the well-known document."""
 
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
     server: FrontServer
 
     def log_message(self, fmt: str, *args: Any) -> None:  # noqa: D401
@@ -1220,6 +1230,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+        self.wfile.flush()
         self._finish(status)
 
     def _json(self, status: int, body: Any, extra: dict[str, str] | None = None) -> None:

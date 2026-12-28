@@ -9,6 +9,7 @@ OpenCode and host state stores only their digests. Logs never contain requests.
 import argparse
 import base64
 import contextlib
+import errno
 import fcntl
 import hashlib
 import hmac
@@ -22,6 +23,7 @@ import secrets
 import selectors
 import signal
 import socket
+import stat
 import struct
 import subprocess
 import sys
@@ -142,14 +144,60 @@ class State:
         self.lock_path = self.directory / "state.lock"
         self.authorized_keys = Path(authorized_keys)
         self.port = port
+        # Authenticate runs on every request: keep the validated state in memory and reload only when the
+        # file's identity, mode or timestamps change (pair/revoke, external CLI, tampering).
+        self._cache_lock = threading.Lock()
+        self._cache_valid = False
+        self._cache_signature = None
+        self._cached = None
 
-    def _load(self):
-        if self.path.is_symlink():
+    @staticmethod
+    def _signature(st):
+        return (
+            st.st_dev,
+            st.st_ino,
+            st.st_mode,
+            st.st_size,
+            st.st_mtime_ns,
+            st.st_ctime_ns,
+        )
+
+    def _cache_store(self, signature, data):
+        with self._cache_lock:
+            self._cache_valid = True
+            self._cache_signature = signature
+            self._cached = data
+
+    def _load(self, fresh=False):
+        try:
+            st = os.lstat(self.path)
+        except OSError:
+            st = None
+        if st is not None and stat.S_ISLNK(st.st_mode):
             raise ProtocolError("unsafePath")
-        if not self.path.exists():
+        signature = None if st is None else self._signature(st)
+        if not fresh:
+            with self._cache_lock:
+                if self._cache_valid and signature == self._cache_signature:
+                    return self._cached
+        if st is None:
+            if not fresh:
+                self._cache_store(None, None)
             return None
         try:
-            data = json.loads(self.path.read_text())
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except FileNotFoundError:
+            if not fresh:
+                self._cache_store(None, None)
+            return None
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                raise ProtocolError("unsafePath") from None
+            raise
+        try:
+            with os.fdopen(fd, "r", encoding="utf-8") as handle:
+                fst = os.fstat(handle.fileno())
+                data = json.load(handle)
             uuid.UUID(data["hostId"])
             if (
                 data["bundleVersion"] != BUNDLE_VERSION
@@ -158,13 +206,21 @@ class State:
                 or not isinstance(data["devices"], dict)
             ):
                 raise ValueError()
-            if self.path.stat().st_mode & 0o077:
+            if fst.st_mode & 0o077:
                 raise ValueError()
-            return data
         except (ValueError, KeyError, TypeError):
             raise ProtocolError("hostConflict") from None
+        if not fresh:
+            self._cache_store(self._signature(fst), data)
+        return data
 
     def _save(self, data):
+        # Invalidate before the atomic replace so a concurrent authenticate can never pair old data with the
+        # new file's signature.
+        with self._cache_lock:
+            self._cache_valid = False
+            self._cache_signature = None
+            self._cached = None
         atomic_write(self.path, (json.dumps(data, sort_keys=True) + "\n").encode())
 
     @staticmethod
@@ -204,7 +260,7 @@ class State:
         device, token, public_key = validate_pair(payload)
         digest = hashlib.sha256(token.encode()).hexdigest()
         with file_lock(self.lock_path):
-            data = self._load()
+            data = self._load(fresh=True)
             if data is None:
                 data = {
                     "hostId": str(uuid.uuid4()),
@@ -238,18 +294,19 @@ class State:
         if not ID.fullmatch(device) or not TOKEN.fullmatch(token):
             return False
         digest = hashlib.sha256(token.encode()).hexdigest()
-        with file_lock(self.lock_path):
-            data = self._load()
-            record = data["devices"].get(device) if data else None
-            return bool(
-                record
-                and hmac.compare_digest(record["tokenHash"], digest)
-                and (allow_revoked or not record["revoked"])
-            )
+        # state.json is only replaced atomically; the cached snapshot is checked against lstat every time, so
+        # this hot path needs neither the write lock nor a file open/JSON parse per request.
+        data = self._load()
+        record = data["devices"].get(device) if data else None
+        return bool(
+            record
+            and hmac.compare_digest(record["tokenHash"], digest)
+            and (allow_revoked or not record["revoked"])
+        )
 
     def revoke(self, device):
         with file_lock(self.lock_path):
-            data = self._load()
+            data = self._load(fresh=True)
             if not data or device not in data["devices"]:
                 raise ProtocolError("unauthorized")
             data["devices"][device]["revoked"] = True
@@ -302,8 +359,16 @@ class HostServer(ThreadingHTTPServer):
             close_socket(sock)
 
 
+class _UpstreamConnection(http.client.HTTPConnection):
+    def connect(self):
+        super().connect()
+        if self.sock is not None:
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
     server_version = "OpenCodeMobileHost/1"
     sys_version = ""
     rbufsize = 0  # Do not prefetch a pipelined WebSocket frame into rfile.
@@ -452,7 +517,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.reply(400, {"error": "invalidWebsocket"})
             return
-        upstream = http.client.HTTPConnection(
+        upstream = _UpstreamConnection(
             "127.0.0.1", self.server.upstream_port, timeout=30
         )
         sock = None
@@ -530,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
             upstream.close()
 
     def proxy(self, device, token, body):
-        upstream = http.client.HTTPConnection(
+        upstream = _UpstreamConnection(
             "127.0.0.1", self.server.upstream_port, timeout=30
         )
         sock = None
@@ -620,7 +685,7 @@ def serve(state, binary):
             while time.monotonic() < deadline and not stop.is_set():
                 if child.poll() is not None:
                     raise ProtocolError("upstreamUnavailable")
-                probe = http.client.HTTPConnection(
+                probe = _UpstreamConnection(
                     "127.0.0.1", upstream_port, timeout=1
                 )
                 try:
