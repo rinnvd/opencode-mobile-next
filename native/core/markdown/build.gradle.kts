@@ -5,6 +5,8 @@ plugins { id("oc.kmp.library") }
 // (coroutines, collections-immutable), so the module compiles while the catalog has no jetbrains-markdown alias.
 // The optional Rust parser is reached through `parseMarkdownNative` in :core:common; desktop/iOS return null
 // and keep using the Kotlin parser.
-dependencies {
-    implementation(project(":core:common"))
+kotlin {
+    sourceSets.commonMain.dependencies {
+        implementation(project(":core:common"))
+    }
 }
