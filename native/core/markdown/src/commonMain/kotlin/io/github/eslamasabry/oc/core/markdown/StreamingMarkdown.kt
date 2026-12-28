@@ -1,5 +1,6 @@
 package io.github.eslamasabry.oc.core.markdown
 
+import io.github.eslamasabry.oc.core.common.parseMarkdownNative
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -28,6 +29,7 @@ public class StreamingMarkdown(
     private val lineStarts = ArrayList<Int>().apply { add(0) }
     private var groups: List<Group> = emptyList()
     private var hasComment = false
+    private var fenceGrowth: FenceGrowth? = null
 
     /** The last line index when the blocks were last built: the first line an append can change. */
     private var lastParsedLine = 0
@@ -74,6 +76,7 @@ public class StreamingMarkdown(
         lineStarts += 0
         for (j in text.indices) if (text[j] == '\n') lineStarts += j + 1
         hasComment = text.contains("<!--")
+        fenceGrowth = null
         return reparse(fromTail = false)
     }
 
@@ -145,6 +148,7 @@ public class StreamingMarkdown(
             } else {
                 Lines(drawnLast, null)
             }
+        fenceGrowth = null
         if (from == 0) markdownParses++ else tailReparses++
         val stable = groups.subList(0, keep)
         val fresh = BlockParser(partId, lines).parse(from)
@@ -186,25 +190,48 @@ public class StreamingMarkdown(
         if (oldLines - 1 <= fence.openLine) return null
         val last = lineStarts.size - 1
         for (i in (oldLines - 1)..last) if (fence.closing.matchEntire(normalized(i)) != null) return null
-        val text = StringBuilder()
-        val copy = StringBuilder()
-        for (i in fence.bodyStart..last) {
-            if (i > fence.bodyStart) {
-                text.append('\n')
-                copy.append('\n')
-            }
-            text.append(stripIndent(normalized(i), fence.indent))
-            val end = if (i + 1 < lineStarts.size) lineStarts[i + 1] - 1 else raw.length
-            copy.append(raw, lineStarts[i], end)
-        }
+        val growth = fenceGrowth?.takeIf { it.fence === fence } ?: FenceGrowth(fence).also { fenceGrowth = it }
+        growth.catchUp(last)
+        val text = growth.text.toString()
+        // copyText is the raw source from the first body line through the current end, unchanged.
+        val copy = raw.substring(lineStarts[fence.bodyStart], raw.length)
         lastParsedLine = last
-        val grown = code.copy(end = raw.length, text = text.toString(), copyText = copy.toString())
+        val grown = code.copy(end = raw.length, text = text, copyText = copy)
         openFenceAppends++
         val stable = groups.subList(0, groups.size - 1)
         groups = stable + Group(group.startLine, listOf(grown), fence)
         val stableBlocks = stable.flatMap { it.blocks }.toImmutableList()
         blocks = (stableBlocks + grown).toImmutableList()
         return BlockDelta(stableBlocks, persistentListOf(grown))
+    }
+
+    /**
+     * Incremental body text for one open fence: complete lines are appended once; only the still-growing last line is
+     * rebuilt on each chunk. Previously this walked and regex-checked every line of the fence on every append.
+     */
+    private inner class FenceGrowth(val fence: OpenFence) {
+        /** Last complete body line already appended to [text]; bodyStart - 1 before any. */
+        private var committed = fence.bodyStart - 1
+
+        /** Length of [text] holding only the complete lines through [committed] (no growing last line). */
+        private var settledLength = 0
+        val text = StringBuilder()
+
+        fun catchUp(last: Int) {
+            // Lines bodyStart..last-1 are complete now; normalize them (drop CR of CR/LF) once.
+            while (committed < last - 1) {
+                val line = committed + 1
+                text.setLength(settledLength)
+                if (line > fence.bodyStart) text.append('\n')
+                text.append(stripIndent(normalized(line), fence.indent))
+                settledLength = text.length
+                committed = line
+            }
+            // The last line may still grow and keeps a lone trailing CR until a newline arrives: rebuild only it.
+            text.setLength(settledLength)
+            if (last > fence.bodyStart) text.append('\n')
+            text.append(stripIndent(normalized(last), fence.indent))
+        }
     }
 
     private fun stripIndent(line: String, indent: Int): String {
@@ -218,7 +245,17 @@ public class StreamingMarkdown(
 public object MarkdownBlocks {
     /** The blocks of a finished (or, with [streaming], still growing) [text]. */
     public fun parse(partId: String, text: String, streaming: Boolean = false): ImmutableList<Block> =
-        StreamingMarkdown(partId, streaming).apply { replaceAll(text) }.blocks
+        decodeNative(partId, text, streaming)?.toImmutableList()
+            ?: StreamingMarkdown(partId, streaming).apply { replaceAll(text) }.blocks
+
+    private fun decodeNative(partId: String, text: String, streaming: Boolean): List<Block>? {
+        val bytes = parseMarkdownNative(partId, text, streaming) ?: return null
+        return try {
+            NativeMarkdownCodec.decode(partId, bytes)
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
 
     /** A part that is all code in one [language] (Flutter `KitMarkdown.codeLanguage`): one closed code block. */
     public fun wholeCode(partId: String, text: String, language: String): Block.Code =

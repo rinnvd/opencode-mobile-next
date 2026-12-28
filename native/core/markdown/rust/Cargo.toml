@@ -1,0 +1,20 @@
+[package]
+name = "oc-markdown"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "oc_markdown"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+std = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

@@ -510,6 +510,7 @@ abstract class VerifyNativeLibraries : DefaultTask() {
                 "libaiteam_boundary_probe.so",
                 "libsherpa-onnx-jni.so",
                 "libonnxruntime.so",
+                "liboc_markdown.so",
             )
         val apks = apkDir.get().asFile.walkTopDown().filter { it.extension == "apk" }.toList()
         check(apks.isNotEmpty()) { "No APK to check in ${apkDir.get().asFile}" }
