@@ -610,7 +610,11 @@ private fun ButtonLine(text: String, style: androidx.compose.ui.text.TextStyle, 
                 val placeable = measurable.measure(constraints)
                 val nearest = kotlin.math.round(exact[0]).toInt()
                 val width = if (nearest in 1 until placeable.width) nearest.coerceAtLeast(constraints.minWidth) else placeable.width
-                layout(width, placeable.height) { placeable.placeRelative((width - placeable.width) / 2, 0) } // NV: half the sub-pixel trim
+                // Half the sub-pixel trim, rounded down when the rounded box is narrower: a trimmed pixel must not hang
+                // past the end edge (a trailing row action would then sit 1 dp off the gutter).
+                val gap = width - placeable.width
+                val shift = if (gap < 0) -((-gap + 1) / 2) else gap / 2
+                layout(width, placeable.height) { placeable.placeRelative(shift, 0) }
             },
         style = style,
         maxLines = maxLines,
