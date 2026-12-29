@@ -10,6 +10,7 @@ on:
     paths:
       - "native/core/markdown/rust/**"
       - "native/core/markdown/src/**"
+      - "native/androidApp/src/main/jniLibs/**"
       - "native/ui/kit-chat/src/**"
       - "tool/host/cp_front/**"
       - "scripts/byo-host/**"
@@ -39,6 +40,32 @@ jobs:
         run: cargo clippy --release --offline --all-targets -- -D warnings
       - name: Host release build (no_std default features)
         run: cargo build --release --offline
+      - name: Bundled Android Markdown libraries
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          check() {
+            local abi="$1" machine="$2" lib="native/androidApp/src/main/jniLibs/$1/liboc_markdown.so"
+            test -s "$lib"
+            readelf -h "$lib" | grep -q "Machine:.*$machine"
+            readelf -W --dyn-syms "$lib" | grep -q 'Java_io_github_eslamasabry_oc_core_common_MarkdownNativeBridge_nativeParse$'
+            if readelf -d "$lib" | grep -q '(NEEDED)'; then
+              echo "$lib has DT_NEEDED entries"
+              exit 1
+            fi
+            local align max=0
+            for align in $(readelf -lW "$lib" | awk '$1 == "LOAD" { print $NF }'); do
+              align=$((align))
+              (( align >= 0x4000 && align % 0x4000 == 0 )) || {
+                echo "$lib LOAD align $align is not a 16 KB multiple"
+                exit 1
+              }
+              if (( align > max )); then max=$align; fi
+            done
+            (( max >= 0x4000 ))
+          }
+          check arm64-v8a AArch64
+          check x86_64 "Advanced Micro Devices X86-64"
 
   host-front:
     name: Host front tests

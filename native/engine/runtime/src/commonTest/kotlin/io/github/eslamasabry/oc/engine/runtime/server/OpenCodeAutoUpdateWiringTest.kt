@@ -2,6 +2,7 @@ package io.github.eslamasabry.oc.engine.runtime.server
 
 import io.github.eslamasabry.oc.engine.runtime.host.RuntimeStatus
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -95,6 +96,22 @@ class OpenCodeAutoUpdateWiringTest {
         advanceUntilIdle()
         assertEquals(0, jobs.runs)
         job.cancel()
+    }
+
+    @Test
+    fun `a newer or unreadable installed version does not ask for an idle read`() = runTest {
+        val host = Host("2.6.8")
+        var reads = 0
+        openCodeAutoUpdateLooks(host, { reads++ }, 30.seconds).first()
+        assertEquals(0, reads)
+        for (version in listOf("2.6.7", "unknown", "2.6.x", null)) {
+            host.version = version
+            openCodeAutoUpdateLooks(host, { reads++ }, 30.seconds).first()
+            assertEquals(0, reads, "version $version")
+        }
+        host.version = "2.6.6"
+        openCodeAutoUpdateLooks(host, { reads++ }, 30.seconds).first()
+        assertEquals(1, reads)
     }
 
     @Test

@@ -15,8 +15,8 @@ import kotlin.time.Duration.Companion.seconds
  * `shouldAutoUpdateInApp`; B-LINUX-078). Only when it is behind, and never under running work, over another job, or on
  * a half-finished switch or install, and never on metered data (the download is over a hundred megabytes; an unknown
  * network counts as metered, as the agents' update rule). One automatic try per app run and pinned version: a failure
- * is left to the manual "Update OpenCode" row, which runs on any network. An unknown version does nothing; a leading
- * `v` is ignored.
+ * is left to the manual "Update OpenCode" row, which runs on any network. A version newer than the pin or one that
+ * cannot be read does nothing; a leading `v` is ignored.
  */
 public object OpenCodeAutoUpdateRule {
     public fun shouldUpdate(
@@ -29,12 +29,76 @@ public object OpenCodeAutoUpdateRule {
         attemptedThisRun: Boolean,
         metered: Boolean = false,
     ): Boolean {
-        val installed = installedVersion?.trim()?.removePrefix("v")
-        if (installed.isNullOrEmpty()) return false
-        if (installed == pinnedVersion) return false
+        if (!OpenCodeVersionOrder.behind(installedVersion, pinnedVersion)) return false
         if (attemptedThisRun || busy || engineRunning || metered) return false
         if (switchPending || installProblem) return false
         return true
+    }
+}
+
+/**
+ * The order of an installed OpenCode version against the pin. Only an older version is updated: a copy newer than the
+ * pin (updated outside the app, or a pin moved back) and an unreadable version are left alone, never downgraded.
+ *
+ * A version is `major.minor.patch` with an optional leading `v`; a missing minor or patch counts as 0. A pre-release
+ * after `-` is before its release and orders as semantic versioning says (numbers as numbers and before words, a
+ * longer list after its own start); build text after `+` is not part of the order.
+ */
+internal object OpenCodeVersionOrder {
+    private const val MAX_LENGTH = 64
+    private const val CORE_PARTS = 3
+    private const val CORE = "[0-9]+(?:\\.[0-9]+){0,2}"
+    private const val WORDS = "[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*"
+    private val shape = Regex("^[vV]?($CORE)(?:-($WORDS))?(?:\\+$WORDS)?$")
+
+    private class Version(val core: List<String>, val pre: List<String>?)
+
+    /** True only when both versions parse and [installed] is before [pinned]. */
+    fun behind(installed: String?, pinned: String?): Boolean {
+        val have = parse(installed) ?: return false
+        val want = parse(pinned) ?: return false
+        return compare(have, want) < 0
+    }
+
+    private fun parse(text: String?): Version? {
+        val short = text?.trim()?.takeIf { it.length <= MAX_LENGTH }
+        val match = short?.let { shape.matchEntire(it) } ?: return null
+        val numbers = match.groupValues[1].split('.')
+        return Version(
+            core = numbers + List(CORE_PARTS - numbers.size) { "0" },
+            pre = match.groupValues[2].takeIf { it.isNotEmpty() }?.split('.'),
+        )
+    }
+
+    private fun compare(a: Version, b: Version): Int {
+        val core = a.core.indices.map { number(a.core[it], b.core[it]) }.firstOrNull { it != 0 }
+        return core ?: preRelease(a.pre, b.pre)
+    }
+
+    /** A release (no pre-release words) is after every pre-release of it. */
+    private fun preRelease(a: List<String>?, b: List<String>?): Int {
+        if (a == null || b == null) return (a == null).compareTo(b == null)
+        val shared = minOf(a.size, b.size)
+        val word = (0 until shared).map { word(a[it], b[it]) }.firstOrNull { it != 0 }
+        return word ?: a.size.compareTo(b.size)
+    }
+
+    private fun word(a: String, b: String): Int {
+        val aNumber = a.all { it in '0'..'9' }
+        val bNumber = b.all { it in '0'..'9' }
+        return when {
+            aNumber && bNumber -> number(a, b)
+            aNumber -> -1
+            bNumber -> 1
+            else -> a.compareTo(b)
+        }
+    }
+
+    /** Two runs of digits as numbers of any length: the longer one (zeros in front dropped) is the larger. */
+    private fun number(a: String, b: String): Int {
+        val x = a.trimStart('0')
+        val y = b.trimStart('0')
+        return if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
     }
 }
 
@@ -174,10 +238,7 @@ public class OpenCodeAutoUpdater(
     private fun tooSoon(now: Long): Boolean =
         now != 0L && lastRefreshAt != 0L && now - lastRefreshAt < REFRESH_SPACING_MS
 
-    private fun belowPin(): Boolean {
-        val installed = host.installedVersion?.trim()?.removePrefix("v")
-        return !installed.isNullOrEmpty() && installed != host.pinnedVersion
-    }
+    private fun belowPin(): Boolean = OpenCodeVersionOrder.behind(host.installedVersion, host.pinnedVersion)
 
     /**
      * Done is not "installed == pin": once the job this updater started has ended, the installed version is read again.
@@ -287,7 +348,7 @@ public class OpenCodeAutoUpdater(
         go: Boolean,
         busy: Boolean,
     ): OpenCodeHold? {
-        val behind = !installed.isNullOrEmpty() && installed != host.pinnedVersion && !tried && !networkMetered
+        val behind = OpenCodeVersionOrder.behind(installed, host.pinnedVersion) && !tried && !networkMetered
         return when {
             !behind || go -> null
             busy -> OpenCodeHold.Busy
@@ -329,7 +390,7 @@ public class OpenCodeAutoUpdater(
         val networkMetered = host.metered
         val metered = networkMetered && !meteredAllowed && !host.meteredYes
         val inst = installed?.trim()?.removePrefix("v")
-        waiting.value = !inst.isNullOrEmpty() && inst != host.pinnedVersion && !tried && metered
+        waiting.value = OpenCodeVersionOrder.behind(inst, host.pinnedVersion) && !tried && metered
         val go =
             OpenCodeAutoUpdateRule.shouldUpdate(
                 installedVersion = installed,

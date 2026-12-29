@@ -39,9 +39,20 @@ class OpenCodeUpdateTest {
     fun `B-LINUX-078 up to date does nothing, with or without a leading v, and an unknown version does nothing`() {
         assertFalse(decide(installed = "2.6.7"))
         assertFalse(decide(installed = "v2.6.7"))
+        assertFalse(decide(installed = " 2.6.7+build.7 "))
         assertTrue(decide(installed = "2.4.3"))
+        assertTrue(decide(installed = "2.6.7-rc.1"), "a pre-release of the pin is before it")
         assertFalse(decide(installed = null))
         assertFalse(decide(installed = " "))
+        assertFalse(decide(installed = "unknown"))
+        assertFalse(decide(installed = "2.6.x"))
+    }
+
+    @Test
+    fun `B-LINUX-078 a version newer than the pin is never updated back to the pin`() {
+        for (newer in listOf("2.6.8", "2.6.10", "2.7.0", "3.0.0", "v2.6.8", "2.6.8-rc.1")) {
+            assertFalse(decide(installed = newer), "$newer is after $pinned")
+        }
     }
 
     @Test
@@ -132,6 +143,19 @@ class OpenCodeUpdateTest {
         val updater = OpenCodeAutoUpdater(Host("2.1.1", pinned, metered = true), jobs) { false }
         repeat(3) { updater.changed() }
         assertEquals(emptyList(), jobs.runs)
+    }
+
+    @Test
+    fun `B-LINUX-079 a newer or unreadable version neither updates nor asks for Wi-Fi`() = runTest {
+        for (version in listOf("2.6.8", "3.0.0", "unknown", "2.6.x")) {
+            for (metered in listOf(false, true)) {
+                val jobs = Jobs()
+                val updater = OpenCodeAutoUpdater(Host(version, pinned, metered = metered), jobs) { false }
+                updater.changed()
+                assertEquals(emptyList(), jobs.runs, "$version on metered=$metered must not update")
+                assertFalse(updater.waitingForUnmetered.value, "$version on metered=$metered must not wait for Wi-Fi")
+            }
+        }
     }
 
     @Test

@@ -55,8 +55,7 @@ public fun openCodeAutoUpdateLooks(host: OpenCodeHostFacts, readIdle: suspend ()
     flow {
         while (true) {
             if (host.installedVersion == null) withTimeoutOrNull(OpenCodeAutoUpdater.READ_LIMIT) { host.refresh() }
-            val installed = host.installedVersion?.trim()?.removePrefix("v")
-            if (!installed.isNullOrEmpty() && installed != host.pinnedVersion) readIdle()
+            if (OpenCodeVersionOrder.behind(host.installedVersion, host.pinnedVersion)) readIdle()
             emit(Unit)
             delay(every)
         }
