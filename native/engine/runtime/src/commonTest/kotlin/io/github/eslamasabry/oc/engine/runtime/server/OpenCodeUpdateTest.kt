@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 /** Port of test/in_app_auto_update_test.dart, plus the restart-after-update rule R7 (plan 11 §6.4). */
 class OpenCodeUpdateTest {
-    private val pinned = "2.6.7"
+    private val pinned = "2.7.0"
 
     private fun decide(
         installed: String? = "2.0.29",
@@ -37,11 +37,11 @@ class OpenCodeUpdateTest {
 
     @Test
     fun `B-LINUX-078 up to date does nothing, with or without a leading v, and an unknown version does nothing`() {
-        assertFalse(decide(installed = "2.6.7"))
-        assertFalse(decide(installed = "v2.6.7"))
-        assertFalse(decide(installed = " 2.6.7+build.7 "))
+        assertFalse(decide(installed = "2.7.0"))
+        assertFalse(decide(installed = "v2.7.0"))
+        assertFalse(decide(installed = " 2.7.0+build.7 "))
         assertTrue(decide(installed = "2.4.3"))
-        assertTrue(decide(installed = "2.6.7-rc.1"), "a pre-release of the pin is before it")
+        assertTrue(decide(installed = "2.7.0-rc.1"), "a pre-release of the pin is before it")
         assertFalse(decide(installed = null))
         assertFalse(decide(installed = " "))
         assertFalse(decide(installed = "unknown"))
@@ -50,7 +50,7 @@ class OpenCodeUpdateTest {
 
     @Test
     fun `B-LINUX-078 a version newer than the pin is never updated back to the pin`() {
-        for (newer in listOf("2.6.8", "2.6.10", "2.7.0", "3.0.0", "v2.6.8", "2.6.8-rc.1")) {
+        for (newer in listOf("2.7.1", "2.7.10", "2.8.0", "3.0.0", "v2.7.1", "2.7.1-rc.1")) {
             assertFalse(decide(installed = newer), "$newer is after $pinned")
         }
     }
@@ -147,7 +147,7 @@ class OpenCodeUpdateTest {
 
     @Test
     fun `B-LINUX-079 a newer or unreadable version neither updates nor asks for Wi-Fi`() = runTest {
-        for (version in listOf("2.6.8", "3.0.0", "unknown", "2.6.x")) {
+        for (version in listOf("2.7.1", "3.0.0", "unknown", "2.6.x")) {
             for (metered in listOf(false, true)) {
                 val jobs = Jobs()
                 val updater = OpenCodeAutoUpdater(Host(version, pinned, metered = metered), jobs) { false }
@@ -221,7 +221,7 @@ class OpenCodeUpdateTest {
 
     // R7: the phone server restarts itself after an OpenCode update.
 
-    private val host = FakeLinuxHost().apply { stage("2.6.7") }
+    private val host = FakeLinuxHost().apply { stage("2.7.0") }
     private val phone = StartTarget(ProfileId("builtin"), password = "secret")
 
     private fun TestScope.restart() =
@@ -232,7 +232,7 @@ class OpenCodeUpdateTest {
         host.running = true
         host.generation = 4
         val result = restart().afterInstall(phone) { true }
-        assertEquals(UpdateRestartResult.Updated("2.6.7", restarted = true), result)
+        assertEquals(UpdateRestartResult.Updated("2.7.0", restarted = true), result)
         assertEquals(listOf<LaunchMode>(LaunchMode.AfterUpdate(4)), host.launches)
         assertEquals("new", host.binary)
         assertTrue(host.running)
@@ -252,7 +252,7 @@ class OpenCodeUpdateTest {
         host.running = true
         host.personStops()
         val result = restart().afterInstall(phone) { true }
-        assertEquals(UpdateRestartResult.Updated("2.6.7", restarted = false), result)
+        assertEquals(UpdateRestartResult.Updated("2.7.0", restarted = false), result)
         assertEquals(0, host.launchCount)
         assertFalse(host.running)
         assertEquals("new", host.binary, "it picks the new version up at its next start")
@@ -260,7 +260,7 @@ class OpenCodeUpdateTest {
 
     @Test
     fun `B-LINUX-245 a server that was not running is not started by an update`() = runTest {
-        assertEquals(UpdateRestartResult.Updated("2.6.7", restarted = false), restart().afterInstall(phone) { true })
+        assertEquals(UpdateRestartResult.Updated("2.7.0", restarted = false), restart().afterInstall(phone) { true })
         assertEquals(0, host.launchCount)
     }
 
@@ -283,7 +283,7 @@ class OpenCodeUpdateTest {
         host.running = true
         host.duringPasswordWrite = { host.personStops() }
         val result = restart().afterInstall(phone) { true }
-        assertEquals(UpdateRestartResult.Updated("2.6.7", restarted = false), result)
+        assertEquals(UpdateRestartResult.Updated("2.7.0", restarted = false), result)
         assertEquals(listOf("activate"), host.journal)
         assertFalse(host.running)
     }

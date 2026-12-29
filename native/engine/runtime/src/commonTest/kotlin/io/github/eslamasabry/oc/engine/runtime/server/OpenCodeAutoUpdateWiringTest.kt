@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The phone's installed and pinned OpenCode readings, and the events that wake the automatic update. */
 class OpenCodeAutoUpdateWiringTest {
-    private val pinned = "2.6.7"
+    private val pinned = "2.7.0"
 
     @Test
     fun `installed and pinned versions are present when the host is installed and the profile knows its version`() {
@@ -38,7 +38,7 @@ class OpenCodeAutoUpdateWiringTest {
         }
 
         override val installedVersion: String? get() = version
-        override val pinnedVersion: String = "2.6.7"
+        override val pinnedVersion: String = "2.7.0"
         override val runtime: String = "opencode2"
         override val switchPending: Boolean = false
         override val installProblem: Boolean = false
@@ -91,7 +91,7 @@ class OpenCodeAutoUpdateWiringTest {
     @Test
     fun `an up to date server is never touched`() = runTest {
         val jobs = Jobs()
-        val host = Host("2.6.7")
+        val host = Host("2.7.0")
         val job = launchOpenCodeAutoUpdate(OpenCodeAutoUpdater(host, jobs) { false }, host, MutableSharedFlow<Unit>())
         advanceUntilIdle()
         assertEquals(0, jobs.runs)
@@ -100,11 +100,11 @@ class OpenCodeAutoUpdateWiringTest {
 
     @Test
     fun `a newer or unreadable installed version does not ask for an idle read`() = runTest {
-        val host = Host("2.6.8")
+        val host = Host("2.7.1")
         var reads = 0
         openCodeAutoUpdateLooks(host, { reads++ }, 30.seconds).first()
         assertEquals(0, reads)
-        for (version in listOf("2.6.7", "unknown", "2.6.x", null)) {
+        for (version in listOf("2.7.0", "unknown", "2.6.x", null)) {
             host.version = version
             openCodeAutoUpdateLooks(host, { reads++ }, 30.seconds).first()
             assertEquals(0, reads, "version $version")
@@ -147,7 +147,7 @@ class OpenCodeAutoUpdateWiringTest {
         updater.changed()
         assertEquals(1, lines.size)
         val line = lines.single()
-        assertEquals(true, "busy=true" in line && "installed=2.1.1" in line && "pinned=2.6.7" in line)
+        assertEquals(true, "busy=true" in line && "installed=2.1.1" in line && "pinned=2.7.0" in line)
     }
 
     private class LateHost : OpenCodeHostFacts {
@@ -158,7 +158,7 @@ class OpenCodeAutoUpdateWiringTest {
 
         // The saved profile is not loaded yet at the first reads.
         override val installedVersion: String? get() = if (refreshes >= 3) "2.1.1" else null
-        override val pinnedVersion: String = "2.6.7"
+        override val pinnedVersion: String = "2.7.0"
         override val runtime: String = "opencode2"
         override val switchPending: Boolean = false
         override val installProblem: Boolean = false
@@ -186,14 +186,14 @@ class OpenCodeAutoUpdateWiringTest {
         val host = Host("2.1.1")
         val job = launchOpenCodeAutoUpdate(OpenCodeAutoUpdater(host, Jobs()) { true }, host, MutableSharedFlow<Unit>(), lines::add)
         runCurrent()
-        assertEquals(true, lines.first().startsWith("started; installed=2.1.1 pinned=2.6.7"))
+        assertEquals(true, lines.first().startsWith("started; installed=2.1.1 pinned=2.7.0"))
         job.cancel()
     }
 
     private class HangingHost : OpenCodeHostFacts {
         override suspend fun refresh() = kotlinx.coroutines.awaitCancellation()
         override val installedVersion: String = "2.1.1"
-        override val pinnedVersion: String = "2.6.7"
+        override val pinnedVersion: String = "2.7.0"
         override val runtime: String = "opencode2"
         override val switchPending: Boolean = false
         override val installProblem: Boolean = false

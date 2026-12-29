@@ -17,15 +17,15 @@ class UbuntuHostScriptTest {
         assertEquals(UbuntuHostScript.ARM64_ASSET, UbuntuHostScript.assetFor("arm64"))
         assertNull(UbuntuHostScript.assetFor("armv7l"))
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.7.0.tgz",
             UbuntuHostScript.downloadUrl(UbuntuHostScript.X64_ASSET),
         )
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.7.0.tgz",
             UbuntuHostScript.downloadUrl(UbuntuHostScript.ARM64_ASSET),
         )
-        assertEquals("c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8", UbuntuHostScript.X64_SHA256)
-        assertEquals("844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7", UbuntuHostScript.ARM64_SHA256)
+        assertEquals("6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0", UbuntuHostScript.X64_SHA256)
+        assertEquals("c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6", UbuntuHostScript.ARM64_SHA256)
         // Exactly two recorded checksums, each the one this module pins, and the pin matches the managed runtime's.
         val sha = Regex("^(readonly OPENCODE_(X64|ARM64)_SHA256=)\"([0-9a-f]{64})\"$", RegexOption.MULTILINE)
         val recorded = sha.findAll(UbuntuHostScript.TEXT).associate { it.groupValues[2] to it.groupValues[3] }
@@ -52,7 +52,7 @@ class UbuntuHostScriptTest {
         assertEquals(InstallDecision.InstallPinned, UbuntuHostScript.installDecision(null))
         assertEquals(InstallDecision.KeepExisting, UbuntuHostScript.installDecision("2.0.0"))
         assertEquals(InstallDecision.KeepExisting, UbuntuHostScript.installDecision("2.4.3"))
-        assertEquals(InstallDecision.KeepExisting, UbuntuHostScript.installDecision("2.6.7"))
+        assertEquals(InstallDecision.KeepExisting, UbuntuHostScript.installDecision("2.7.0"))
         assertEquals(InstallDecision.RefuseUnsupported, UbuntuHostScript.installDecision("1.19.0"))
         assertEquals(InstallDecision.RefuseUnsupported, UbuntuHostScript.installDecision(""))
         assertTrue("This server runs OpenCode 1, which this app no longer supports." in UbuntuHostScript.TEXT)
@@ -65,8 +65,8 @@ class UbuntuHostScriptTest {
         assertEquals(UpdateDecision.MoveToPinned, UbuntuHostScript.updateDecision("2.4.3"))
         assertEquals(UpdateDecision.RefuseLegacy, UbuntuHostScript.updateDecision("1.19.0"))
         assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("99.0.0"))
-        assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("2.6.7"))
-        assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("2.6.8"))
+        assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("2.7.0"))
+        assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("2.7.1"))
         assertEquals(UpdateDecision.AlreadyCurrent, UbuntuHostScript.updateDecision("2.10.0"), "compared as versions, not text")
         assertEquals(UpdateDecision.Unidentified, UbuntuHostScript.updateDecision(""))
         assertEquals(UpdateDecision.NotInstalled, UbuntuHostScript.updateDecision(null, found = false))

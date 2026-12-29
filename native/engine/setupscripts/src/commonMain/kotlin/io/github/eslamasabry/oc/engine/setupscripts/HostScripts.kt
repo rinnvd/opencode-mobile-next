@@ -30,7 +30,7 @@ public object HostScripts {
     public const val REPOSITORY: String = "Eslamasabry/opencode-mobile-next"
 
     /** The OpenCode 2 package a computer installs (the version built-in Linux pins too). */
-    public const val OPENCODE2_VERSION: String = "2.6.7"
+    public const val OPENCODE2_VERSION: String = "2.7.0"
 
     /** The commit of release [RELEASE] (tag `v1.0.44+50`), published on GitHub. */
     public const val COMMIT: String = "c62f159ae3c1741cb4ec0ef92b4941c0ddfc0a18"
@@ -58,7 +58,7 @@ public object HostScripts {
      * SHA-256 of native/docs/ubuntu-host.md as the commit in [UBUNTU_GUIDE_URL] holds it. An edit to the guide
      * changes this hash, so `HostScriptPinFilesTest` fails until the link's commit and this hash are both updated.
      */
-    public const val UBUNTU_GUIDE_SHA256: String = "0ab2fc1650c1100a8bcc305bd3f4cb3f5537f37abb5711aac8dd1ad38fd28ffd"
+    public const val UBUNTU_GUIDE_SHA256: String = "9ea3d5b63fd57fd9fda4edd659d87007d34ab350efac65c96ea6c0ea2a2fbfd5"
     public const val TEAM_GUIDE_URL: String = "$GUIDE_BASE/ai-team-host.md"
 
     /** First-time install on the host: the official pinned OpenCode 2 package, listening on [port]. */

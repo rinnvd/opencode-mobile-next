@@ -67,15 +67,15 @@ class PhoneSetupRegistryTest {
         assertTrue(opencode.installScript.contains("x86_64|amd64)"))
         assertFalse(opencode.installScript.contains("npm install -g") || opencode.installScript.contains("OC_PROOT_SETUP"), "never npm in the app's own Ubuntu")
         assertTrue(opencode.checkScript.contains("= '/opt/opencode2/bin/opencode2' ]"))
-        assertTrue(opencode.checkScript.contains("[ \"\$installed\" = '2.6.7' ]"))
+        assertTrue(opencode.checkScript.contains("[ \"\$installed\" = '2.7.0' ]"))
         assertTrue(
             opencode.installScript.contains(
-                "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7",
+                "c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6",
             ),
         )
         assertTrue(
             opencode.installScript.contains(
-                "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8",
+                "6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0",
             ),
         )
         // An unpinned or malformed version is refused by the install, never a crash of the registry.

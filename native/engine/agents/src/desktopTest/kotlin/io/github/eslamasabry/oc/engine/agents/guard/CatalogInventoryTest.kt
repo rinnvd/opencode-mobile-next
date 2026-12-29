@@ -75,24 +75,24 @@ class CatalogInventoryTest {
 
     /**
      * Pins that moved on native after the Flutter freeze, old text to new, applied to that agent's saved entry only:
-     * OpenCode 2 2.2.5 -> 2.6.7 (with its sizes; the values AgentPinsParityTest checks literally); omp's set-up
+     * OpenCode 2 2.2.5 -> 2.7.0 (with its sizes; the values AgentPinsParityTest checks literally); omp's set-up
      * command; the agent upgrades below. Every other field still has to equal the inventory byte for byte. Since lead
      * addendum #4039 every tar.gz installedBytes is the sum of all regular files (Kilo and Cline moved that size only).
      */
     private val postFreezeMoves = mapOf(
         "opencode2" to listOf(
-            "2.2.5" to "2.6.7",
+            "2.2.5" to "2.7.0",
             sized(
                 "f8c5a82075fede9b5b044ed6c8a6d13ad807a7e62caea1cd0a878adef49eb053",
-                "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7",
-                126946683,
-                264752396,
+                "c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6",
+                128285326,
+                268225804,
             ),
             sized(
                 "873856acbaa71c5ed8df6433e312dfa0c82a86e2cddfb9d80f0a31123a917a08",
-                "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8",
-                129175642,
-                271288777,
+                "6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0",
+                130516321,
+                274725321,
             ),
         ),
         // 2026-11-13: omp is set up in the app's terminal with `omp login` (its bare TUI was the old sign-in command).

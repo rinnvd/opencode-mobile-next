@@ -83,34 +83,34 @@ class SetupPlanTest {
         assertTrue(install.trimEnd().endsWith("oc_version \"\$oc_got\""))
         assertFalse(install.contains("npm install -g"))
         val other = assertNotNull(SetupScripts.openCodeNativeInstall("2.2.7"))
-        assertTrue(other.startsWith("echo '${OpenCodeInstallFailure.UNPINNED} (2.6.7, not 2.2.7)'"))
+        assertTrue(other.startsWith("echo '${OpenCodeInstallFailure.UNPINNED} (2.7.0, not 2.2.7)'"))
         assertNull(SetupScripts.openCodeNativeInstall("1.2.3; echo injected"))
         val check = assertNotNull(SetupScripts.openCodeNativeCheck())
         assertTrue(check.contains("[ \"\$(readlink -f \"\$oc_bin\")\" = '/opt/opencode2/bin/opencode2' ]"))
-        assertTrue(check.contains("[ \"\$installed\" = '2.6.7' ]"))
+        assertTrue(check.contains("[ \"\$installed\" = '2.7.0' ]"))
         assertTrue(check.contains("oc_update_recover()"))
         assertTrue(SetupScripts.NODE_INSTALL.contains("node_version=v24.23.0"))
         assertTrue(SetupScripts.NODE_CHECK.contains("= 'v24.23.0' ]"))
     }
 
     @Test
-    fun `B-LINUX-200 Linux setup pins match verified OpenCode 2_6_7 arm64 and x64 artifacts`() {
-        assertEquals("2.6.7", OpenCodePins.VERSION)
+    fun `B-LINUX-200 Linux setup pins match verified OpenCode 2_7_0 arm64 and x64 artifacts`() {
+        assertEquals("2.7.0", OpenCodePins.VERSION)
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.6.7.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-2.7.0.tgz",
             OpenCodePins.assets.arm64.url,
         )
         assertEquals(
-            "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7",
+            "c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6",
             OpenCodePins.assets.arm64.sha256,
         )
         assertEquals("package/bin/opencode", OpenCodePins.assets.arm64.member)
         assertEquals(
-            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.6.7.tgz",
+            "https://registry.npmjs.org/@opencode/cli-linux-x64-baseline/-/cli-linux-x64-baseline-2.7.0.tgz",
             OpenCodePins.assets.x64.url,
         )
         assertEquals(
-            "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8",
+            "6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0",
             OpenCodePins.assets.x64.sha256,
         )
         assertEquals("package/bin/opencode", OpenCodePins.assets.x64.member)

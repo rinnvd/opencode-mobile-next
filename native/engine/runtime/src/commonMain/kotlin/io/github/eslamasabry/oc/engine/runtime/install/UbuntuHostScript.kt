@@ -11,14 +11,14 @@ package io.github.eslamasabry.oc.engine.runtime.install
  * run's result.
  */
 public object UbuntuHostScript {
-    public const val PINNED_VERSION: String = "2.6.7"
+    public const val PINNED_VERSION: String = "2.7.0"
     public const val RELEASES: String = "https://registry.npmjs.org/@opencode"
-    public const val X64_ASSET: String = "cli-linux-x64-baseline-2.6.7.tgz"
+    public const val X64_ASSET: String = "cli-linux-x64-baseline-2.7.0.tgz"
     public const val X64_SHA256: String =
-        "c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8"
-    public const val ARM64_ASSET: String = "cli-linux-arm64-2.6.7.tgz"
+        "6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0"
+    public const val ARM64_ASSET: String = "cli-linux-arm64-2.7.0.tgz"
     public const val ARM64_SHA256: String =
-        "844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7"
+        "c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6"
     public const val SERVICE_NAME: String = "opencode-serve"
 
     /** Where the script installs the program, relative to `$HOME`. */
@@ -196,12 +196,12 @@ readonly UNIT_DIR="${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/systemd/user"
 readonly UNIT_FILE="${'$'}UNIT_DIR/${'$'}SERVICE_NAME.service"
 
 # OpenCode 2 is the only supported server. Reviewed npm tarball hashes.
-readonly OPENCODE_VERSION="2.6.7"
+readonly OPENCODE_VERSION="2.7.0"
 readonly OPENCODE_RELEASES="https://registry.npmjs.org/@opencode"
-readonly OPENCODE_X64_ASSET="cli-linux-x64-baseline-2.6.7.tgz"
-readonly OPENCODE_X64_SHA256="c25f16a0ccd911d9f84ebb672b6dfb6504479d0458e3238c27840624c17af2a8"
-readonly OPENCODE_ARM64_ASSET="cli-linux-arm64-2.6.7.tgz"
-readonly OPENCODE_ARM64_SHA256="844e642c5e194f58e0fa30d975edf222ba16549f449a51b726377f034640d5c7"
+readonly OPENCODE_X64_ASSET="cli-linux-x64-baseline-2.7.0.tgz"
+readonly OPENCODE_X64_SHA256="6080989be4cbe547fca60815ac96fb33f0e9d27b4a84df320b659f63433982f0"
+readonly OPENCODE_ARM64_ASSET="cli-linux-arm64-2.7.0.tgz"
+readonly OPENCODE_ARM64_SHA256="c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6"
 readonly OPENCODE_MEMBER="package/bin/opencode"
 readonly OPENCODE_BIN_DIR="${'$'}HOME/.opencode/bin"
 
