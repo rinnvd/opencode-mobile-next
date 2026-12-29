@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.testTag
 import io.github.eslamasabry.oc.ui.kit.foundation.kitFontScale
+import io.github.eslamasabry.oc.ui.kit.foundation.kitMayTruncate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -326,7 +327,16 @@ public fun KitTopBar(
                         pageTitle = true,
                     )
                     if (scope != null) scope()
-                    else subtitle?.let { KitText(it, role = TypeRole.Secondary, tone = TextTone.Secondary, kind = KitTextKind.Frame, maxLines = 1) }
+                    else subtitle?.let {
+                        KitText(
+                            it,
+                            Modifier.kitMayTruncate("bar-subtitle"),
+                            role = TypeRole.Secondary,
+                            tone = TextTone.Secondary,
+                            kind = KitTextKind.Frame,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 if (exit != KitTopBarExit.Back || onExit == null) actionRow()
                 if (exit == KitTopBarExit.Close && onExit != null)
@@ -420,7 +430,7 @@ public fun KitTopBar(
                                 KitText(needs, role = TypeRole.Secondary, tone = TextTone.Attention, kind = KitTextKind.Frame, maxLines = 1)
                             KitText(
                                 it,
-                                Modifier.weight(1f, fill = false),
+                                Modifier.weight(1f, fill = false).kitMayTruncate("bar-subtitle"),
                                 role = TypeRole.Secondary,
                                 tone = subtitleTone.text,
                                 kind = KitTextKind.Frame,
