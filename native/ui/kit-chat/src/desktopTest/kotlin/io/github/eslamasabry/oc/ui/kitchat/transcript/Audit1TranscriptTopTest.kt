@@ -92,6 +92,24 @@ class Audit1TranscriptTopTest {
     }
 
     @Test
+    fun `AUDIT1-05 a short chat showing Show earlier does not load older just because it stopped following`() =
+        runComposeUiTest {
+            val rows = listOf("m0", "m1", "m2", "m3")
+            var reached = 0
+            val list = arrayOfNulls<TranscriptListState>(1)
+            scene({ rows }, { "m0" }, list, older = true, reached = { reached++ })
+            waitForIdle()
+            val state = list[0]!!
+            assertTrue(state.atLiveEdge, "the short chat starts on its newest row")
+            state.following = false
+            waitForIdle()
+            assertEquals(0, reached, "a fitting page does not ask for earlier history when it merely stops following")
+            val bounds = onNodeWithTag("transcript-list").getBoundsInRoot()
+            val newest = onNodeWithTag("m0").getBoundsInRoot()
+            assertTrue(bounds.bottom - newest.bottom < 120.dp, "the newest row stays at the bottom edge: $newest in $bounds")
+        }
+
+    @Test
     fun `AUDIT1-01 the way to earlier messages is the top row, and reading back to it asks for them once, keeping the place`() =
         runComposeUiTest {
             var rows by mutableStateOf((0 until 30).map { "m$it" })

@@ -172,9 +172,18 @@ internal fun Modifier.foldAnchor(key: String, anchor: FoldAnchor, lazy: LazyList
     val scope = rememberCoroutineScope()
     return this.pointerInput(key, anchor) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 anchor.hold(key, lazy)
-                anchor.prepare(lazy)
+                // Only a tap can open or fold this row. A scroll drag on a short conversation must not lend the
+                // whole empty space above the chat as HOLD_ROOM (it stayed behind once older history arrived).
+                var dragged = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragged = true
+                }
+                if (!dragged) anchor.prepare(lazy)
             }
         }
         .onSizeChanged { size ->

@@ -260,7 +260,9 @@ internal constructor(
         LaunchedEffect(this) {
             lazy.interactionSource.interactions.collect {
                 if (it is DragInteraction.Start) {
-                    following = false
+                    // A list whose content fits the viewport cannot be scrolled away from the newest row: a
+                    // touch-drag must not stop following (or let the short page ask for earlier history).
+                    if (lazy.canScrollForward || lazy.canScrollBackward) following = false
                     cancelFollowScroll()
                 }
             }
@@ -275,7 +277,10 @@ internal constructor(
             snapshotFlow {
                     val info = lazy.layoutInfo
                     val top = info.visibleItemsInfo.lastOrNull()
-                    !following && top != null && top.index == info.totalItemsCount - 1
+                    // Reading history means the list has actually scrolled away from the newest row: on a short
+                    // page every row (the way to earlier messages included) fits on screen, and merely stopping
+                    // following must not load older history.
+                    !following && lazy.canScrollBackward && top != null && top.index == info.totalItemsCount - 1
                 }
                 .collect { if (it) reachOldest.value?.invoke() }
         }

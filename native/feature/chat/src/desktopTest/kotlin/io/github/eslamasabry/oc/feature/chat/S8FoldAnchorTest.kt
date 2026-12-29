@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -81,6 +82,37 @@ class S8FoldAnchorTest {
     fun `P-010 an opened row stays under the finger`() {
         val (before, after) = headerTopAfterOpening(anchored = true)
         assertTrue(abs(after - before) <= 1f, "the row's top stays put: $before → $after")
+    }
+
+    @Test
+    fun `P-010 a scroll drag on a row does not lend the short chat's empty space as room`() {
+        kitUiTest(360, 640) {
+            var held: FoldAnchor? = null
+            setContent {
+                val lazy = rememberLazyListState()
+                val anchor = rememberFoldAnchor()
+                held = anchor
+                LazyColumn(Modifier.fillMaxSize(), state = lazy, reverseLayout = true) {
+                    items(5) { i ->
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(48.dp)
+                                .foldAnchor("row-$i", anchor, lazy)
+                                .testTag("row-$i")
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+            onNodeWithTag("row-1", useUnmergedTree = true).performTouchInput {
+                down(center)
+                moveBy(Offset(0f, -100f))
+                up()
+            }
+            waitForIdle()
+            assertEquals("row-1", held!!.item, "the touched row is still held")
+            assertEquals(0, held!!.room, "a drag must not turn the short chat's empty space into held room")
+        }
     }
 
     @Test
