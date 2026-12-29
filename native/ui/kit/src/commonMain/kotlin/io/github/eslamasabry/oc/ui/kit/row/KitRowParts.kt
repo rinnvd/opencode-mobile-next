@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.ui.design.text.TextScalePolicy
 import io.github.eslamasabry.oc.ui.design.tokens.KitShapeId
@@ -233,6 +234,7 @@ internal fun RowValue(value: KitRowTrailing.Value, modifier: Modifier = Modifier
             maxLines = RowValueLines,
             modifier = Modifier.weight(1f, fill = false),
             tabular = true,
+            textAlign = TextAlign.End,
         )
         if (value.chevron) RowChevron()
     }

@@ -389,6 +389,7 @@ private fun RowBody(
                                 tone = TextTone.Tertiary,
                                 kind = KitTextKind.Frame,
                                 maxLines = 1,
+                                textAlign = TextAlign.End,
                             )
                         }
                     }
