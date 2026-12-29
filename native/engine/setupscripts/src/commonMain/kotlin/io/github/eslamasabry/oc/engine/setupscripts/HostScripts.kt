@@ -27,20 +27,20 @@ public data class HostScript(
 }
 
 public object HostScripts {
-    public const val REPOSITORY: String = "Eslamasabry/opencode-mobile-next"
+    public const val REPOSITORY: String = "rinnvd/opencode-mobile-next"
 
     /** The OpenCode 2 package a computer installs (the version built-in Linux pins too). */
     public const val OPENCODE2_VERSION: String = "2.7.0"
 
-    /** The commit of release [RELEASE] (tag `v1.0.44+50`), published on GitHub. */
-    public const val COMMIT: String = "c62f159ae3c1741cb4ec0ef92b4941c0ddfc0a18"
+    /** The fork commit holding the host front and scripts the app downloads (release [RELEASE] plus host fixes). */
+    public const val COMMIT: String = "9c63c896c1c804b6c5e0cf6d2f8404103f16f869"
     public const val RELEASE: String = "1.0.44"
 
     /** The AI Team front (docs/ai-team-host.md §5). */
     public val front: HostScript =
         HostScript(
             path = "tool/host/cp_front/front.py",
-            sha256 = "b672254944c3d77cb18f85b2337773e330f82d29ed64690d57e4fdc26235cd47",
+            sha256 = "81d4476d8242973c9667e177ff841ece4c93f1f5d3271020b08cede6e12eda49",
             saveAs = "opencode-mobile-front.py",
         )
 

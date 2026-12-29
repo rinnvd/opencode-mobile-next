@@ -1,13 +1,13 @@
 package io.github.eslamasabry.oc.engine.runtime.install
 
-/** Published Flutter host-command pin, carried unchanged into the native host guide. */
+/** Fork host-command pin: the release front plus the fast-anything host fixes. */
 public object PinnedHostCommands {
-    public const val COMMIT: String = "c62f159ae3c1741cb4ec0ef92b4941c0ddfc0a18"
+    public const val COMMIT: String = "9c63c896c1c804b6c5e0cf6d2f8404103f16f869"
     public const val FRONT_SHA256: String =
-        "b672254944c3d77cb18f85b2337773e330f82d29ed64690d57e4fdc26235cd47"
+        "81d4476d8242973c9667e177ff841ece4c93f1f5d3271020b08cede6e12eda49"
     public const val FRONT_NAME: String = "opencode-mobile-front.py"
     public const val FRONT_URL: String =
-        "https://raw.githubusercontent.com/Eslamasabry/opencode-mobile-next/$COMMIT/tool/host/cp_front/front.py"
+        "https://raw.githubusercontent.com/rinnvd/opencode-mobile-next/$COMMIT/tool/host/cp_front/front.py"
 
     /** A failed download or checksum never renames or executes the partial file. */
     public val verifiedFrontDownload: String =

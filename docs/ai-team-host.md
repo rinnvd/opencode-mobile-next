@@ -284,8 +284,8 @@ tailscale whois $(tailscale ip -4)          # UserProfile › LoginName
 # 2. download the front from a pinned commit, check it, and run it
 #    (or install the systemd user unit from the README)
 curl -fsSLo opencode-mobile-front.py.part \
-  https://raw.githubusercontent.com/Eslamasabry/opencode-mobile-next/c62f159ae3c1741cb4ec0ef92b4941c0ddfc0a18/tool/host/cp_front/front.py &&
-echo 'b672254944c3d77cb18f85b2337773e330f82d29ed64690d57e4fdc26235cd47  opencode-mobile-front.py.part' | sha256sum -c - &&
+  https://raw.githubusercontent.com/rinnvd/opencode-mobile-next/9c63c896c1c804b6c5e0cf6d2f8404103f16f869/tool/host/cp_front/front.py &&
+echo '81d4476d8242973c9667e177ff841ece4c93f1f5d3271020b08cede6e12eda49  opencode-mobile-front.py.part' | sha256sum -c - &&
 mv opencode-mobile-front.py.part opencode-mobile-front.py &&
 python3 opencode-mobile-front.py --supervisor http://127.0.0.1:8372 \
   --bind "$(tailscale ip -4)" --port 8373 \
