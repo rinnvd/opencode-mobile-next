@@ -22,6 +22,7 @@ import io.github.eslamasabry.oc.ui.design.type.TypeRole
 import io.github.eslamasabry.oc.ui.kit.KitText
 import io.github.eslamasabry.oc.ui.kit.foundation.KitTappable
 import io.github.eslamasabry.oc.ui.kit.foundation.kitMaxWidth
+import io.github.eslamasabry.oc.ui.kit.foundation.kitMayTruncate
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcon
 import io.github.eslamasabry.oc.ui.kit.icon.KitIconSize
 import io.github.eslamasabry.oc.ui.kit.icon.KitIcons
@@ -56,7 +57,7 @@ public fun KitContinuedLine(text: String, onOpen: () -> Unit, modifier: Modifier
             Spacer(Modifier.width(Space.S2.dp))
             KitText(
                 words,
-                Modifier.weight(1f, fill = false),
+                Modifier.weight(1f, fill = false).kitMayTruncate("continued-line"),
                 role = TypeRole.Secondary,
                 tone = if (gone) TextTone.Tertiary else TextTone.Accent,
                 maxLines = 1,

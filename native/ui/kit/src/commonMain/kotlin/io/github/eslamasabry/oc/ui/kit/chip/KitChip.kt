@@ -266,7 +266,12 @@ public fun KitChip(
                 (iconWidthPx == null ||
                     ChipLayoutRules.fitsWholeWords(measurer, text, style, labelMaxLines, iconWidthPx))
         val hasStart = !steadyCheck && (selected == true || glyph != null || showIcon)
-        val labelStyle = if (fullWidth && !hasStart) style.copy(textAlign = TextAlign.Center) else style
+        val labelStyle = when {
+            fullWidth && !hasStart -> style.copy(textAlign = TextAlign.Center)
+            // The adaptive model chip is the strip's trailing control; its words are end-aligned with its end edge.
+            adaptiveModel -> style.copy(textAlign = TextAlign.End)
+            else -> style
+        }
         Row(
             Modifier.onSizeChanged { faceSize = it }
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)

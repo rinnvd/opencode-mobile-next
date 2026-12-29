@@ -1005,7 +1005,11 @@ public fun KitMarkdownListItem(
     val density = LocalDensity.current
     val markerWidth =
         with(density) {
-            val sample = widest?.let { measurer.measure(it, markerStyle, softWrap = false, maxLines = 1).size.width }
+            // Two-digit numbers keep the 24 dp column even when the system font's zeros are wider; only three digits
+            // and up widen it so the words stay on the 24 dp numbered edge (C-022, B-101).
+            val sample = widest?.takeIf { it.length > 3 }?.let {
+                measurer.measure(it, markerStyle, softWrap = false, maxLines = 1).size.width
+            }
             maxOf((kitMdMarkerColumn(block.ordered) * fontScale).dp, sample?.toDp() ?: 0.dp)
         }
     Row(modifier.fillMaxWidth().padding(start = (KIT_MD_NEST_STEP * block.depth.coerceIn(0, 6)).dp)) {

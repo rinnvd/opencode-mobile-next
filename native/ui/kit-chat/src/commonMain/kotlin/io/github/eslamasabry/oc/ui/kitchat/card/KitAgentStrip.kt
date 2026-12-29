@@ -36,6 +36,7 @@ import io.github.eslamasabry.oc.ui.kit.KitText
 import io.github.eslamasabry.oc.ui.kit.foundation.KitTappable
 import io.github.eslamasabry.oc.ui.kit.foundation.kitMaxWidth
 import io.github.eslamasabry.oc.ui.kit.foundation.kitMayTruncate
+import io.github.eslamasabry.oc.ui.kit.frame.kitScrollFade
 import io.github.eslamasabry.oc.ui.kit.chip.KitChipWrap
 import io.github.eslamasabry.oc.ui.kit.state.KitNeedsYouMark
 import io.github.eslamasabry.oc.ui.kit.status.KitTaskMark
@@ -87,8 +88,9 @@ public fun KitAgentStrip(agents: List<KitAgent>, modifier: Modifier = Modifier, 
                 KitChipWrap { agents.forEach { AgentChip(it, maxChip) } }
             }
         } else {
+            val scroll = rememberScrollState()
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = tokens.gutter.dp),
+                Modifier.kitScrollFade(scroll).horizontalScroll(scroll).padding(horizontal = tokens.gutter.dp),
                 horizontalArrangement = Arrangement.spacedBy(Space.S2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) { agents.forEach { AgentChip(it, maxChip) } }

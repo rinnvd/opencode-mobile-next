@@ -303,8 +303,11 @@ private fun Modifier.hugLongestLine(holder: LayoutHolder): Modifier = layout { m
             ceil((0 until text.lineCount).maxOf { text.getLineRight(it) - text.getLineLeft(it) })
                 .toInt()
                 .coerceIn(constraints.minWidth, placeable.width)
+    // The child was measured at the parent's full width; remeasure it at the hugged width so its own box (and
+    // semantics bounds) stays inside the bubble instead of hanging past the padding by the wrapped lines' slack.
+    val fitted = if (width < placeable.width) measurable.measure(constraints.copy(minWidth = width, maxWidth = width)) else placeable
     val rtl = text != null && text.getParagraphDirection(0) == ResolvedTextDirection.Rtl
-    layout(width, placeable.height) { placeable.place(if (rtl) width - placeable.width else 0, 0) }
+    layout(width, fitted.height) { fitted.place(if (rtl) width - fitted.width else 0, 0) }
 }
 
 @Composable

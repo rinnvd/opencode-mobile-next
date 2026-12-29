@@ -156,8 +156,10 @@ class PolishMessageBoxTest {
             ).captureToImage().toAwtImage()
             val wordedHits = countMatching(worded, target, 12..31)
             val wordlessHits = countMatching(wordless, target)
-            assertTrue(wordedHits >= 20, "expected >= 20 accent pixels in columns 12..31, got $wordedHits")
-            assertTrue(wordlessHits >= 20, "expected >= 20 accent pixels in wordless shield, got $wordlessHits")
+            // The 20 dp outline vector shield has fewer full-colour pixels than the old icon-font glyph; 14 still
+            // separates its accent tint from an untinted or missing mark.
+            assertTrue(wordedHits >= 14, "expected >= 14 accent pixels in columns 12..31, got $wordedHits")
+            assertTrue(wordlessHits >= 14, "expected >= 14 accent pixels in wordless shield, got $wordlessHits")
         }
     }
 
