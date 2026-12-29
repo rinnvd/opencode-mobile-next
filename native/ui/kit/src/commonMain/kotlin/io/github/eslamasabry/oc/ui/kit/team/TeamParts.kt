@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.progressSemantics
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,7 @@ import io.github.eslamasabry.oc.ui.kit.icon.KitIcon
 import io.github.eslamasabry.oc.ui.kit.icon.KitIconSize
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitColors
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTokens
+import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTypography
 
 /**
  * The pure rules of the team parts (Dart `teamTone`, `teamIcon` and the branches of `teamRow` / `teamCard`,
@@ -171,6 +174,13 @@ public object KitTeamGlyphs {
         ).addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black)).build()
 }
 
+/** The drop that centres a [KitIconSize.Small] leading glyph on the first line of [role] text. */
+@Composable
+private fun leadingGlyphLift(role: TypeRole) = with(LocalDensity.current) {
+    val line = LocalKitTypography.current.style(role).lineHeight.toDp()
+    ((line - KitIconSize.Small.dp.dp) / 2)
+}
+
 /**
  * One line of a team part (Dart `teamRow`): the state glyph centred in a tile-wide leading slot so the words start on
  * the list's text rail, then the title, an optional [status] in the state's tone, [detail] and [meta], an optional
@@ -199,7 +209,9 @@ public fun KitTeamRow(
     val tone = KitTeamRules.tone(state)
     val content: @Composable (Modifier) -> Unit = { m ->
         Row(m.fillMaxWidth().padding(vertical = Space.S3.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.width(tokens.iconTile.dp), contentAlignment = Alignment.Center) {
+            // The glyph centres on the title's first line (align gate `icon-label`); the words stay put.
+            val glyphLift = leadingGlyphLift(TypeRole.RowTitle)
+            Box(Modifier.width(tokens.iconTile.dp).offset(y = glyphLift), contentAlignment = Alignment.Center) {
                 KitIcon(KitTeamRules.glyph(state), size = KitIconSize.Small, tone = tone)
             }
             Spacer(Modifier.width(Space.S3.dp))
@@ -279,7 +291,9 @@ public fun KitTeamCard(
         Column(m.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.Top) {
                 if (KitTeamRules.cardMarked(state)) {
-                    KitIcon(KitTeamRules.glyph(state), size = KitIconSize.Small, tone = KitTeamRules.cardGlyphTone(state))
+                    Box(Modifier.offset(y = leadingGlyphLift(TypeRole.Headline))) {
+                        KitIcon(KitTeamRules.glyph(state), size = KitIconSize.Small, tone = KitTeamRules.cardGlyphTone(state))
+                    }
                     Spacer(Modifier.width(Space.S2.dp))
                 }
                 KitText(title, Modifier.weight(1f), role = TypeRole.Headline, tone = KitTeamRules.cardTitleTone(state))
