@@ -52,7 +52,7 @@ public object HostScripts {
      * no native/docs yet, so a master link was a 404.
      */
     public const val UBUNTU_GUIDE_URL: String =
-        "https://github.com/rinnvd/opencode-mobile-next/blob/267af5dfe056e886690446e3b7d806a86003c1fb/native/docs/ubuntu-host.md"
+        "https://github.com/rinnvd/opencode-mobile-next/blob/9e01090427080afc2dcead6cb1a31307f63720de/native/docs/ubuntu-host.md"
 
     /**
      * SHA-256 of native/docs/ubuntu-host.md as the commit in [UBUNTU_GUIDE_URL] holds it. An edit to the guide
