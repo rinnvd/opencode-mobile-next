@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -377,9 +378,9 @@ internal fun TabStrip(
     // strip the person has scrolled by hand eases back under the pill as the pages travel, never in one jump.
     val padPx = with(LocalDensity.current) { gutter.toPx() }
     val appDensity = LocalKitAppDensity.current ?: LocalDensity.current
-    // A strip that overruns its window by less than a tab has no place to rest on whole tabs: it packs to compact
-    // padding (8 dp), shrinks large text toward spec size, and falls back to 4 dp only on narrow widths.
-    var pack by remember(tabs, appDensity.fontScale) { mutableIntStateOf(0) }
+    // A strip that overruns its window by less than a tab has no place to rest on whole tabs: the layout packs it to
+    // compact padding (8 dp) or 4 dp on narrow widths from its first frame; a packed strip whose large text still
+    // overruns shrinks its words toward spec size.
     var fit by remember(tabs, appDensity.fontScale) { mutableFloatStateOf(1f) }
     var extraGap by remember(tabs, appDensity.fontScale) { mutableIntStateOf(0) }
     val browse = LocalTabBrowse.current
@@ -441,7 +442,7 @@ internal fun TabStrip(
     // A strip that overflows never comes to rest with a tab cut by an edge: once the pages stop and no finger is on it,
     // it eases to the nearest place that starts and ends between tabs and keeps the chosen tab whole (a browsed strip
     // swiped by hand: the nearest such place, chosen tab or not).
-    LaunchedEffect(model, scroll, rtl, selected, pack, fit, extraGap) {
+    LaunchedEffect(model, scroll, rtl, selected, fit, extraGap) {
         snapshotFlow {
             val s = model.slots
             if (s.lefts.isEmpty() || scroll.viewportSize == 0 || scroll.isScrollInProgress) null else Triple(position(), scroll.value, s)
@@ -455,10 +456,8 @@ internal fun TabStrip(
                     TabBrowse.rest(scroll.value, scroll.maxValue, view, s, rtl)
                 }
             when {
-                goal == null && pack == 0 -> pack = 1
                 goal == null && appDensity.fontScale > 1f && fit > TabRules.MIN_FIT ->
                     fit = TabRules.fitAfter(fit, view, s.content)
-                goal == null && pack == 1 -> pack = 2
                 goal == null -> {
                     val fallback = TabRestFallback.centerWithinViewport(s, scroll.value, scroll.maxValue, view, rtl)
                     if (fallback != null) {
@@ -494,7 +493,8 @@ internal fun TabStrip(
     val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val gap = Space.S2.dp // F: lib/ui/kit/motion/kit_tab_switcher.dart:228
     // C08: a strip wider than the window fades out at the edge with more past it (the board's "Don" stood cut there).
-    Box(modifier.clipToBounds().kitScrollFade(scroll).testTag("kit-tab-strip")) {
+    BoxWithConstraints(modifier.clipToBounds().kitScrollFade(scroll).testTag("kit-tab-strip")) {
+      val windowPx = if (constraints.hasBoundedWidth) constraints.maxWidth else null
       CompositionLocalProvider(LocalTabFit provides fit) {
         Layout(
             modifier =
@@ -594,8 +594,7 @@ internal fun TabStrip(
                                 contentDescription = spoken
                                 if (needsYouWords != null) stateDescription = needsYouWords
                             }
-                            .tabSplit(model, i, onPill = false, position, elastic, inset, squash, corner, snap = !solid)
-                            .padding(horizontal = tabHorizontalPadding(pack)),
+                            .tabSplit(model, i, onPill = false, position, elastic, inset, squash, corner, snap = !solid),
                         contentAlignment = Alignment.Center,
                     ) {
                         // A count stays in the first ink beside its quieter word, as it always has.
@@ -607,8 +606,7 @@ internal fun TabStrip(
                     Box(
                         Modifier
                             .clearAndSetSemantics {}
-                            .tabSplit(model, i, onPill = true, position, elastic, inset, squash, corner, snap = !solid)
-                            .padding(horizontal = tabHorizontalPadding(pack)),
+                            .tabSplit(model, i, onPill = true, position, elastic, inset, squash, corner, snap = !solid),
                         contentAlignment = Alignment.Center,
                     ) {
                         TabFace(tab, onPill, onPill, rtl)
@@ -618,33 +616,54 @@ internal fun TabStrip(
         ) { measurables, constraints ->
             val n = tabs.size
             val pad = gutter.roundToPx()
-            val between = (if (pack > 0) Space.S1.dp else gap).roundToPx() + extraGap
             val loose = Constraints(maxHeight = constraints.maxHeight)
-            val base = ArrayList<Placeable>(n)
+            val natural = ArrayList<Placeable>(n)
             var height = 0
-            var wide = 2 * pad + between * (n - 1)
             for (i in 0 until n) {
                 val p = measurables[1 + i].measure(loose)
-                base += p
+                natural += p
                 height = maxOf(height, p.height)
-                wide += p.width
             }
-            val width = maxOf(wide, constraints.minWidth)
-            val lefts = FloatArray(n)
-            val widths = FloatArray(n)
-            var x = if (layoutDirection == LayoutDirection.Rtl) width - pad else pad
-            for (i in 0 until n) {
-                val w = base[i].width
-                if (layoutDirection == LayoutDirection.Rtl) x -= w
-                lefts[i] = x.toFloat()
-                widths[i] = w.toFloat()
-                x += if (layoutDirection == LayoutDirection.Rtl) -between else w + between
+            // A strip whose tabs have no resting place across the window packs its air from the first layout, so the
+            // packed strip never moves the words after the first frame.
+            fun around(pack: Int): StripLayout {
+                val between = (if (pack > 0) Space.S1.dp else gap).roundToPx() + extraGap
+                val tabPad = tabHorizontalPadding(pack).roundToPx()
+                val tabWidths = IntArray(n) { natural[it].width + 2 * tabPad }
+                var wide = 2 * pad + between * (n - 1)
+                for (w in tabWidths) wide += w
+                val width = maxOf(wide, constraints.minWidth)
+                val lefts = FloatArray(n)
+                val widths = FloatArray(n)
+                var x = if (layoutDirection == LayoutDirection.Rtl) width - pad else pad
+                for (i in 0 until n) {
+                    val w = tabWidths[i]
+                    if (layoutDirection == LayoutDirection.Rtl) x -= w
+                    lefts[i] = x.toFloat()
+                    widths[i] = w.toFloat()
+                    x += if (layoutDirection == LayoutDirection.Rtl) -between else w + between
+                }
+                return StripLayout(width, lefts, widths, tabWidths)
             }
+            val pack =
+                if (windowPx == null) 0
+                else
+                    (0..2).firstOrNull { p ->
+                        val l = around(p)
+                        val max = maxOf(0, l.width - windowPx)
+                        TabRules.restSnap(scroll.value, max, windowPx.toFloat(), l.lefts, l.widths, selected, pad.toFloat(), rtl) != null
+                    } ?: 2
+            val chosen = around(pack)
+            val lefts = chosen.lefts
+            val widths = chosen.widths
+            val width = chosen.width
             if (!model.slots.same(lefts, widths, height.toFloat(), width.toFloat())) {
                 model.slots = TabSlots(lefts, widths, height.toFloat(), width.toFloat())
             }
+            val base = ArrayList<Placeable>(n)
+            for (i in 0 until n) base += measurables[1 + i].measure(Constraints.fixed(chosen.tabWidths[i], natural[i].height))
             val over = ArrayList<Placeable>(n)
-            for (i in 0 until n) over += measurables[1 + n + i].measure(Constraints.fixed(base[i].width, base[i].height))
+            for (i in 0 until n) over += measurables[1 + n + i].measure(Constraints.fixed(chosen.tabWidths[i], base[i].height))
             val pill = measurables[0].measure(Constraints.fixed(width, height))
             layout(width, height) {
                 pill.place(0, 0)
@@ -658,6 +677,8 @@ internal fun TabStrip(
       }
     }
 }
+
+private class StripLayout(val width: Int, val lefts: FloatArray, val widths: FloatArray, val tabWidths: IntArray)
 
 /** Horizontal pill padding across the three packing steps: normal (12 dp), compact (8 dp), tight (4 dp). */
 private fun tabHorizontalPadding(pack: Int): Dp =
