@@ -354,12 +354,12 @@ private fun EventWords(event: KitActivityEvent, anchor: Modifier) {
     val firstLine = with(LocalDensity.current) {
         (body.lineHeight.takeIf { it.isSp } ?: (body.fontSize * LINE_HEIGHT)).toDp()
     }
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
+    Box(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Box(anchor.height(firstLine), contentAlignment = Alignment.Center) { LaneMark(event.lane) }
-        Spacer(Modifier.width(Space.S2.dp))
         val time = event.time
         val flow = remember(time != null) { EventFlow(hasTime = time != null) }
-        // The time holds only the first line's end; the sentence and its chips flow over the row's whole width.
+        // The time holds only the first line's end; the sentence and its chips flow over the row's whole width. The
+        // mark's column indents only the first line, so a chip that starts a line of its own gets the whole width.
         Layout(
             content = {
                 if (time != null) {
@@ -378,7 +378,7 @@ private fun EventWords(event: KitActivityEvent, anchor: Modifier) {
                 event.chip?.let { Chip(it) }
                 event.failure?.let { Chip(KitActivityChip.Failure(it)) }
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             measurePolicy = flow,
         )
     }
@@ -396,9 +396,10 @@ private class EventFlow(private val hasTime: Boolean) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val width = constraints.maxWidth
         val gap = Space.S2.dp.roundToPx()
+        val indent = (MARK.dp + Space.S2.dp).roundToPx()
         val time = if (hasTime) measurables.first().measure(Constraints(maxWidth = width)) else null
-        val firstLine = width - (time?.let { it.width + gap } ?: 0)
-        val pieces = flow(measurables.drop(if (hasTime) 1 else 0), width, firstLine, gap)
+        val firstLine = width - indent - (time?.let { it.width + gap } ?: 0)
+        val pieces = flow(measurables.drop(if (hasTime) 1 else 0), width, firstLine, indent, gap)
         val heights = IntArray((pieces.maxOfOrNull { it.line } ?: 0) + 1)
         pieces.forEach { heights[it.line] = maxOf(heights[it.line], it.placeable.height) }
         val tops = IntArray(heights.size)
@@ -414,28 +415,38 @@ private class EventFlow(private val hasTime: Boolean) : MeasurePolicy {
 
     /** Each piece after the last on its line, or on the next line when it would not fit whole; one that still wraps
      * takes its line to itself. */
-    private fun flow(measurables: List<Measurable>, width: Int, firstLine: Int, gap: Int): List<Piece> {
+    private fun flow(
+        measurables: List<Measurable>,
+        width: Int,
+        firstLine: Int,
+        indent: Int,
+        gap: Int,
+    ): List<Piece> {
         val out = ArrayList<Piece>()
         var line = 0
         var x = 0
         for (m in measurables) {
             val natural = m.maxIntrinsicWidth(Constraints.Infinity)
-            if (x > 0 && x + gap + natural > room(line, width, firstLine)) {
+            val start0 = lineStart(line, indent)
+            if (x > start0 && x + gap + natural > start0 + room(line, width, firstLine)) {
                 line++
                 x = 0
             }
-            val start = if (x > 0) x + gap else 0
-            val room = room(line, width, firstLine) - start
-            val placeable = m.measure(Constraints(maxWidth = room.coerceAtLeast(0)))
+            val origin = lineStart(line, indent)
+            val start = if (x > origin) x + gap else origin
+            val available = origin + room(line, width, firstLine) - start
+            val placeable = m.measure(Constraints(maxWidth = available.coerceAtLeast(0)))
             out += Piece(placeable, start, line)
             x = start + placeable.width
-            if (natural > room) {
+            if (natural > available) {
                 line++
                 x = 0
             }
         }
         return out
     }
+
+    private fun lineStart(line: Int, indent: Int): Int = if (line == 0) indent else 0
 
     private fun room(line: Int, width: Int, firstLine: Int): Int = if (line == 0) firstLine else width
 }
