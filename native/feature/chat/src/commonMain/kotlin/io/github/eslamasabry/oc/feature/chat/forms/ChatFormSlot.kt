@@ -39,6 +39,7 @@ import io.github.eslamasabry.oc.ui.design.tokens.Space
 import io.github.eslamasabry.oc.ui.design.tokens.Tokens
 import io.github.eslamasabry.oc.ui.design.type.TextTone
 import io.github.eslamasabry.oc.ui.design.type.TypeRole
+import io.github.eslamasabry.oc.ui.kit.KitAction
 import io.github.eslamasabry.oc.ui.kit.KitButton
 import io.github.eslamasabry.oc.ui.kit.KitButtonRole
 import io.github.eslamasabry.oc.ui.kit.KitText
@@ -239,7 +240,9 @@ private data class QuestionStepContext(
 
 private data class QuestionFooterState(
     val sendLabel: String,
+    val sendLabels: List<String>,
     val declineLabel: String,
+    val declineLabels: List<String>,
     val blocked: String?,
     val error: String?,
     val onSend: () -> Unit,
@@ -310,16 +313,24 @@ private fun QuestionStepFooter(footer: QuestionFooterState) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.S2.dp), verticalAlignment = Alignment.CenterVertically) {
             KitButton(
-                label = footer.declineLabel,
-                onClick = footer.onDecline,
+                action =
+                    KitAction(
+                        label = footer.declineLabel,
+                        onClick = footer.onDecline,
+                        swapLabels = footer.declineLabels,
+                    ),
                 modifier = Modifier.weight(1f),
                 role = KitButtonRole.Tertiary,
             )
             KitButton(
-                label = footer.sendLabel,
-                onClick = footer.onSend,
+                action =
+                    KitAction(
+                        label = footer.sendLabel,
+                        onClick = footer.onSend,
+                        enabled = footer.blocked?.let { KitEnabled.Disabled(it) } ?: KitEnabled.Enabled,
+                        swapLabels = footer.sendLabels,
+                    ),
                 modifier = Modifier.weight(1f),
-                enabled = footer.blocked?.let { KitEnabled.Disabled(it) } ?: KitEnabled.Enabled,
             )
         }
     }
@@ -620,18 +631,20 @@ private object QuestionChoiceText {
             )
         val blocked = blockedReason(ctx, isLast, copy)
         val submit = ctx.form.spec.submitLabel?.takeIf { it.isNotBlank() }
-        val sendLabel =
-            if (isLast) submit ?: stringResource(Res.string.stateFormSend)
-            else stringResource(Res.string.kitTourNext)
-        val declineLabel =
-            if (currentIndex > 0) stringResource(Res.string.kitTopBarBack)
-            else stringResource(Res.string.stateFormDecline)
+        val sendFinal = submit ?: stringResource(Res.string.stateFormSend)
+        val sendNext = stringResource(Res.string.kitTourNext)
+        val sendLabel = if (isLast) sendFinal else sendNext
+        val declineFirst = stringResource(Res.string.stateFormDecline)
+        val declineBack = stringResource(Res.string.kitTopBarBack)
+        val declineLabel = if (currentIndex > 0) declineBack else declineFirst
         val error =
             ctx.state.failure?.let { stringResource(Res.string.stateFormStorageFailed) }
                 ?: (ctx.state.phase as? AnswerPhase.Refused)?.failure?.let { formFailure(it) }
         return QuestionFooterState(
             sendLabel = sendLabel,
+            sendLabels = listOf(sendFinal, sendNext).distinct(),
             declineLabel = declineLabel,
+            declineLabels = listOf(declineFirst, declineBack).distinct(),
             blocked = blocked,
             error = error,
             onSend = if (isLast) ctx.model::send else ctx.model::nextStep,
