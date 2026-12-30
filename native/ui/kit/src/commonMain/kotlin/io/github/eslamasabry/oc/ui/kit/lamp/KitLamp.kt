@@ -132,7 +132,7 @@ public object KitLampDims {
     public const val BURST_MS: Long = 2_000L
 
     /** The text scale "9+" is written at, whatever the person's text size (two glyphs must fit 16 dp with room). */
-    public const val NUMBER_COMPACT_SCALE: Float = 0.75f
+    public const val NUMBER_COMPACT_SCALE: Float = 0.55f
 
     /** The largest number the face writes out; above it, "9+". */
     public const val MAX_COUNT: Int = 9
