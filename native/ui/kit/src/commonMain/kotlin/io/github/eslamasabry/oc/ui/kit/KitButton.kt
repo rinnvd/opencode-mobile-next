@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -70,7 +71,6 @@ import io.github.eslamasabry.oc.ui.kit.style.LocalKitSignalInSlip
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitColors
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTokens
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitStyle
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.font.FontWeight
@@ -597,12 +597,14 @@ private object ButtonSwapSlot {
 /**
  * One line of a button's words. Compose rounds a paragraph box to whole pixels; keep that whole box so the drawn
  * words and the reported bounds meet the same start and end edges (trimming to the nearest pixel left a pixel of the
- * paragraph past one edge or the other).
+ * paragraph past one edge or the other). The annotated overload keeps the semantics layout result measured against
+ * the words' own box: the plain-string node re-lays the result out at the slot width, so a fitted label reads as
+ * clipped.
  */
 @Composable
 private fun ButtonLine(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int) {
     BasicText(
-        text,
+        AnnotatedString(text),
         Modifier.kitMaxWidth(CapRole.Reading, io.github.eslamasabry.oc.ui.design.layout.CapAlign.Center),
         style = style,
         maxLines = maxLines,
