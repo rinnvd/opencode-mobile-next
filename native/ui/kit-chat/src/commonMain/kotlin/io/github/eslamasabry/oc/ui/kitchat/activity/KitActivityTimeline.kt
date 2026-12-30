@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
@@ -462,6 +464,39 @@ private fun LaneMark(lane: Int) {
     })
 }
 
+/** The chip's pill and its counts as one piece: the pill takes what the counts leave, wrapping when that is narrower
+ * than its words; the whole reports its natural width to the event line, so a chip that fits a line moves to the next
+ * line whole instead of being squeezed where it stands. */
+private object ChipFlow : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val gap = Space.S1.dp.roundToPx()
+        val counts = measurables.getOrNull(1)?.measure(Constraints())
+        val countsWidth = counts?.width ?: 0
+        val spacing = if (counts == null) 0 else gap
+        val pill = measurables[0].measure(
+            Constraints(maxWidth = (constraints.maxWidth - countsWidth - spacing).coerceAtLeast(0)),
+        )
+        val width = (pill.width + spacing + countsWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = maxOf(pill.height, counts?.height ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(width, height) {
+            pill.placeRelative(0, (height - pill.height) / 2)
+            counts?.placeRelative(pill.width + spacing, (height - counts.height) / 2)
+        }
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
+        val pill = measurables[0].maxIntrinsicWidth(height)
+        val counts = measurables.getOrNull(1) ?: return pill
+        return pill + Space.S1.dp.roundToPx() + counts.maxIntrinsicWidth(height)
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
+        val pill = measurables[0].minIntrinsicWidth(height)
+        val counts = measurables.getOrNull(1) ?: return pill
+        return pill + Space.S1.dp.roundToPx() + counts.minIntrinsicWidth(height)
+    }
+}
+
 @Composable
 private fun Chip(chip: KitActivityChip) {
     val colors = LocalKitColors.current
@@ -480,48 +515,50 @@ private fun Chip(chip: KitActivityChip) {
         val shown = joined.replace(NO_BREAK_BEFORE, " ${Char(ZERO_WIDTH_SPACE)}")
         BasicText(shown, style = type.style(role).copy(color = colors.text1))
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S1.dp)) {
-        // A path or a command reads left to right in every language.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(
-                // The chip gives way (its words wrap inside it); the counts after it keep their one line.
-                Modifier.weight(1f, fill = false).testTag("kit-activity-chip").background(fill, shape)
-                    .padding(horizontal = Space.S2.dp, vertical = Space.S1.dp / 2),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                when (chip) {
-                    is KitActivityChip.File -> {
-                        KitIcon(KitIcons.file, size = KitIconSize.Tiny, tone = TextTone.Secondary)
-                        Spacer(Modifier.width(Space.S1.dp))
-                        ChipWords(chip.name, TypeRole.Body)
-                    }
-                    is KitActivityChip.Command -> ChipWords(chip.text, TypeRole.Mono)
-                    is KitActivityChip.Failure ->
-                        KitText(
-                            chip.label,
-                            role = TypeRole.Body,
-                            tone = TextTone.Attention,
-                            kind = KitTextKind.Frame,
-                        )
-                }
-            }
-            // +N −N belong to the file: they read left to right, on one line, right after it.
-            val counts =
-                (chip as? KitActivityChip.File)?.let { f ->
-                    listOfNotNull(f.added?.let { "+$it" }, f.removed?.let { "−$it" }).joinToString(" ")
-                }
-            if (!counts.isNullOrEmpty()) {
-                KitText(
-                    counts,
-                    role = TypeRole.Body,
-                    tone = TextTone.Secondary,
-                    kind = KitTextKind.Frame,
-                    maxLines = 1,
-                    tabular = true,
-                )
-            }
+    // +N −N belong to the file: they read left to right, on one line, right after it.
+    val counts =
+        (chip as? KitActivityChip.File)?.let { f ->
+            listOfNotNull(f.added?.let { "+$it" }, f.removed?.let { "−$it" }).joinToString(" ")
         }
-    }
+    Layout(
+        content = {
+            // A path or a command reads left to right in every language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    Modifier.testTag("kit-activity-chip").background(fill, shape)
+                        .padding(horizontal = Space.S2.dp, vertical = Space.S1.dp / 2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (chip) {
+                        is KitActivityChip.File -> {
+                            KitIcon(KitIcons.file, size = KitIconSize.Tiny, tone = TextTone.Secondary)
+                            Spacer(Modifier.width(Space.S1.dp))
+                            ChipWords(chip.name, TypeRole.Body)
+                        }
+                        is KitActivityChip.Command -> ChipWords(chip.text, TypeRole.Mono)
+                        is KitActivityChip.Failure ->
+                            KitText(
+                                chip.label,
+                                role = TypeRole.Body,
+                                tone = TextTone.Attention,
+                                kind = KitTextKind.Frame,
+                            )
+                    }
+                }
+                if (!counts.isNullOrEmpty()) {
+                    KitText(
+                        counts,
+                        role = TypeRole.Body,
+                        tone = TextTone.Secondary,
+                        kind = KitTextKind.Frame,
+                        maxLines = 1,
+                        tabular = true,
+                    )
+                }
+            }
+        },
+        measurePolicy = ChipFlow,
+    )
 }
 
 /** A helper's words: a soft rounded box under its last step, two lines at most. */
