@@ -52,6 +52,7 @@ import io.github.eslamasabry.oc.ui.design.type.TextTone
 import io.github.eslamasabry.oc.ui.kit.foundation.KitEnabled
 import io.github.eslamasabry.oc.ui.kit.foundation.KitGlyph
 import io.github.eslamasabry.oc.ui.kit.foundation.kitAssert
+import io.github.eslamasabry.oc.ui.kit.foundation.kitFloating
 import io.github.eslamasabry.oc.ui.kit.foundation.kitTappable
 import io.github.eslamasabry.oc.ui.kit.motion.KitSwapGrow
 import io.github.eslamasabry.oc.ui.kit.theme.LocalKitColors
@@ -246,6 +247,7 @@ private fun KitTooltip(anchor: IntRect, label: String, reason: String?, shortcut
                 layout(0, 0) { p.place(left - anchor.center.x, anchor.height / 2) } // NV: half the target is below its centre
             }
             .background(colors.surface2, RoundedCornerShape(FlutterKitTokens.POPOVER_RADIUS.dp)) // F: lib/ui/kit/kit_tokens.dart:90
+            .kitFloating("tooltip")
             .heightIn(min = 32.dp) // NV: Flutter Tooltip's default height
             .padding(horizontal = 16.dp, vertical = 4.dp), // NV: Flutter Tooltip's mobile padding
         contentAlignment = Alignment.Center,
