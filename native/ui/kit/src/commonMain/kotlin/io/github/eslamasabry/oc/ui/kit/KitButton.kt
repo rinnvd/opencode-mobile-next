@@ -595,33 +595,18 @@ private object ButtonSwapSlot {
 }
 
 /**
- * One line of a button's words. Flutter lays words out at their fractional width; Compose rounds a paragraph up to the
- * next pixel, so a row of buttons drifted a pixel per item. A one-line text reports its width rounded to the nearest
- * pixel instead.
+ * One line of a button's words. Compose rounds a paragraph box to whole pixels; keep that whole box so the drawn
+ * words and the reported bounds meet the same start and end edges (trimming to the nearest pixel left a pixel of the
+ * paragraph past one edge or the other).
  */
 @Composable
 private fun ButtonLine(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int) {
-    val exact = remember { FloatArray(1) }
     BasicText(
         text,
-        Modifier
-            .kitMaxWidth(CapRole.Reading, io.github.eslamasabry.oc.ui.design.layout.CapAlign.Center)
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                val nearest = kotlin.math.round(exact[0]).toInt()
-                val width = if (nearest in 1 until placeable.width) nearest.coerceAtLeast(constraints.minWidth) else placeable.width
-                // Half the sub-pixel trim, rounded down when the rounded box is narrower: a trimmed pixel must not hang
-                // past the end edge (a trailing row action would then sit 1 dp off the gutter).
-                val gap = width - placeable.width
-                val shift = if (gap < 0) -((-gap + 1) / 2) else gap / 2
-                layout(width, placeable.height) { placeable.placeRelative(shift, 0) }
-            },
+        Modifier.kitMaxWidth(CapRole.Reading, io.github.eslamasabry.oc.ui.design.layout.CapAlign.Center),
         style = style,
         maxLines = maxLines,
         overflow = if (maxLines == ALL_LINES) TextOverflow.Clip else TextOverflow.Ellipsis,
-        onTextLayout = {
-            exact[0] = if (it.lineCount == 1 && !it.hasVisualOverflow) it.multiParagraph.getLineRight(0) - it.multiParagraph.getLineLeft(0) else 0f
-        },
     )
 }
 
