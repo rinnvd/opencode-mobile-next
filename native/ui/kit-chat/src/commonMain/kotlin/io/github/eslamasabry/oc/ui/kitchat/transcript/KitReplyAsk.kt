@@ -46,7 +46,8 @@ public const val REPLY_ASK_ACTION_TAG: String = "kit-reply-ask-action"
 /**
  * Quiet one-time ask riding in [KitReplyFooter]'s metadata slot in place of [KitReplyMeta]:
  * "Enjoying it?" (Caption, Tertiary), then Yes / No (Secondary, Primary) and Skip (Secondary, Tertiary),
- * each word centred in a 48 dp tall target with 8 dp horizontal padding.
+ * each word centred in a 48 dp tall target with 6 dp horizontal padding so the row stays on one line in the
+ * chat footer's narrower metadata column at 360 dp.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongParameterList")
@@ -138,7 +139,7 @@ private fun ReplyAskTarget(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .padding(horizontal = Space.S2.dp)
+                .padding(horizontal = 6.dp)
                 .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
