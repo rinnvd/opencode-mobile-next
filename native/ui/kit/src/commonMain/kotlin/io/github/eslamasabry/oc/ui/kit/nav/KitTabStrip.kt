@@ -616,20 +616,15 @@ internal fun TabStrip(
         ) { measurables, constraints ->
             val n = tabs.size
             val pad = gutter.roundToPx()
-            val loose = Constraints(maxHeight = constraints.maxHeight)
-            val natural = ArrayList<Placeable>(n)
-            var height = 0
-            for (i in 0 until n) {
-                val p = measurables[1 + i].measure(loose)
-                natural += p
-                height = maxOf(height, p.height)
-            }
+            // A tab's natural width comes from its intrinsic width, so each tab is measured once, at the packed width
+            // the layout chooses before the first frame.
+            val natural = IntArray(n) { measurables[1 + it].maxIntrinsicWidth(constraints.maxHeight) }
             // A strip whose tabs have no resting place across the window packs its air from the first layout, so the
             // packed strip never moves the words after the first frame.
             fun around(pack: Int): StripLayout {
                 val between = (if (pack > 0) Space.S1.dp else gap).roundToPx() + extraGap
                 val tabPad = tabHorizontalPadding(pack).roundToPx()
-                val tabWidths = IntArray(n) { natural[it].width + 2 * tabPad }
+                val tabWidths = IntArray(n) { natural[it] + 2 * tabPad }
                 var wide = 2 * pad + between * (n - 1)
                 for (w in tabWidths) wide += w
                 val width = maxOf(wide, constraints.minWidth)
@@ -651,17 +646,23 @@ internal fun TabStrip(
                     (0..2).firstOrNull { p ->
                         val l = around(p)
                         val max = maxOf(0, l.width - windowPx)
-                        TabRules.restSnap(scroll.value, max, windowPx.toFloat(), l.lefts, l.widths, selected, pad.toFloat(), rtl) != null
+                        TabRules.restSnap(0, max, windowPx.toFloat(), l.lefts, l.widths, selected, pad.toFloat(), rtl) != null
                     } ?: 2
             val chosen = around(pack)
             val lefts = chosen.lefts
             val widths = chosen.widths
             val width = chosen.width
+            val base = ArrayList<Placeable>(n)
+            var height = 0
+            for (i in 0 until n) {
+                val w = chosen.tabWidths[i]
+                val p = measurables[1 + i].measure(Constraints(minWidth = w, maxWidth = w, maxHeight = constraints.maxHeight))
+                base += p
+                height = maxOf(height, p.height)
+            }
             if (!model.slots.same(lefts, widths, height.toFloat(), width.toFloat())) {
                 model.slots = TabSlots(lefts, widths, height.toFloat(), width.toFloat())
             }
-            val base = ArrayList<Placeable>(n)
-            for (i in 0 until n) base += measurables[1 + i].measure(Constraints.fixed(chosen.tabWidths[i], natural[i].height))
             val over = ArrayList<Placeable>(n)
             for (i in 0 until n) over += measurables[1 + n + i].measure(Constraints.fixed(chosen.tabWidths[i], base[i].height))
             val pill = measurables[0].measure(Constraints.fixed(width, height))
