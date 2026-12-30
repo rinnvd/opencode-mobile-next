@@ -258,7 +258,8 @@ private fun countdownLeft(until: TimeMark?): Duration? {
 
 /**
  * Whether the action moves under the words (Dart `KitStatusLine._stacks`): only with an action, when the message on
- * one line, the action and the frame (gutter, glyph, gaps, More and close targets) do not fit in [width] px.
+ * one line and the frame (gutter, glyph, gaps, More and close targets) do not fit in [width] px. When the message
+ * itself fits beside the action, the words wrap inside the row instead so the action stays beside them.
  */
 @Composable
 private fun stacks(width: Int, message: String, action: KitLineAction?, more: List<KitLineAction>, dismiss: Boolean): Boolean {
@@ -268,14 +269,13 @@ private fun stacks(width: Int, message: String, action: KitLineAction?, more: Li
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return with(density) {
-        fun oneLine(text: String, role: TypeRole) =
-            measurer.measure(text, typography.style(role), softWrap = false, maxLines = 1).size.width
+        val messageWidth =
+            measurer.measure(message, typography.style(TypeRole.Body), softWrap = false, maxLines = 1).size.width
         val frame =
             tokens.gutter.dp.toPx() + iconSize().toPx() + Space.S3.dp.toPx() + Space.S1.dp.toPx() + // F: lib/ui/kit/kit_status_line.dart:660-663
                 (if (more.isEmpty()) 0f else tokens.minTarget.dp.toPx()) + // F: lib/ui/kit/kit_status_line.dart:664
                 (if (dismiss) tokens.minTarget.dp.toPx() else 0f) // F: lib/ui/kit/kit_status_line.dart:665
-        val actionWidth = oneLine(action.label, TypeRole.Button) + 2 * Space.S2.dp.toPx() + Space.S1.dp.toPx() // F: lib/ui/kit/kit_status_line.dart:667-669
-        statusControlsStack(width, frame.toInt(), oneLine(message, TypeRole.Body), listOf(actionWidth.toInt()), gap = 0)
+        frame + messageWidth > width
     }
 }
 
