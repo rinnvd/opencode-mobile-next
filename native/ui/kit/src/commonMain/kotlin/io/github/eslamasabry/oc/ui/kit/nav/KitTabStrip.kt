@@ -438,9 +438,6 @@ internal fun TabStrip(
             last = p
         }
     }
-    // The strip's own first layout settles at once: one that already overruns its window when it opens packs before
-    // its first frame, instead of showing an unpacked strip for the settle delay. Later settles keep the delay.
-    val firstSettle = remember { booleanArrayOf(true) }
     // A strip that overflows never comes to rest with a tab cut by an edge: once the pages stop and no finger is on it,
     // it eases to the nearest place that starts and ends between tabs and keeps the chosen tab whole (a browsed strip
     // swiped by hand: the nearest such place, chosen tab or not).
@@ -449,7 +446,7 @@ internal fun TabStrip(
             val s = model.slots
             if (s.lefts.isEmpty() || scroll.viewportSize == 0 || scroll.isScrollInProgress) null else Triple(position(), scroll.value, s)
         }.filterNotNull().collectLatest {
-            if (firstSettle[0]) firstSettle[0] = false else delay(STRIP_SETTLE_MS)
+            delay(STRIP_SETTLE_MS)
             val s = model.slots
             val view = scroll.viewportSize.toFloat()
             val goal = TabRules.restSnap(scroll.value, scroll.maxValue, view, s.lefts, s.widths, selected, padPx, rtl)
