@@ -79,11 +79,19 @@ internal fun liveLineWords(
     val now = work?.now
     val words = liveStatusWord(quietThinking, work, writing)
     val elapsed = elapsedMs?.coerceAtLeast(0)
+    val hint =
+        if (quietThinking && elapsed != null && elapsed >= 300_000) stringResource(Res.string.chatQuietThinkingHint)
+        else null
+    // The calm hint replaces the elapsed time rather than following it: the line stays two rows long at 1.3× on a
+    // 360 dp phone instead of growing a third row when the hint arrives.
     val line =
-        if (elapsed == null || elapsed < LIVE_SHOW_ELAPSED_AFTER_MS) stringResource(Res.string.kitTurnLiveNow, words)
-        else {
-            val time = kitElapsedSecondsMinutes(elapsed / 1_000L, style = KitDurationStyle.Standard, nonBreaking = true)
-            stringResource(Res.string.kitTurnLiveFor, words, time)
+        when {
+            hint != null -> stringResource(Res.string.kitTurnLiveFor, words, hint)
+            elapsed == null || elapsed < LIVE_SHOW_ELAPSED_AFTER_MS -> stringResource(Res.string.kitTurnLiveNow, words)
+            else -> {
+                val time = kitElapsedSecondsMinutes(elapsed / 1_000L, style = KitDurationStyle.Standard, nonBreaking = true)
+                stringResource(Res.string.kitTurnLiveFor, words, time)
+            }
         }
     // F: chat_transcript.dart:310-323 the newest line a running command printed rides in the muted second slot.
     val printed =
@@ -95,9 +103,8 @@ internal fun liveLineWords(
             ?.map { it.trim() }
             ?.lastOrNull { it.isNotEmpty() }
             ?.let(mask)
-    val hint = if (quietThinking && elapsed != null && elapsed >= 300_000) stringResource(Res.string.chatQuietThinkingHint) else null
     return LiveLineWords(
-        if (hint == null) line else "$line · $hint",
+        line,
         if (hint == null) words else "$words. $hint",
         KitTurnLiveTone.Working,
         printed,
