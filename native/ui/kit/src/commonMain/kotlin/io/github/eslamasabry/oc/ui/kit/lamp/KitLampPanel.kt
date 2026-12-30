@@ -479,8 +479,15 @@ private fun listHeight(
     val known = keys.map { heights[it] ?: 0 }
     if (!c.hasBoundedHeight) return known.sum()
     val groups = listOf(heights[MORE_KEY] ?: 0) + groupKeys.map { g -> g.sumOf { heights[it] ?: 0 } }
-    val view = KitLampPanelRules.viewport(groups, c.maxHeight).coerceAtMost(c.maxHeight)
-    return KitLampPanelRules.clearOfLabels(view, known.sum(), labelSpans(keys, heights))
+    val room = c.maxHeight
+    val whole = KitLampPanelRules.viewport(groups, room).coerceAtMost(room)
+    val spans = labelSpans(keys, heights)
+    val total = known.sum()
+    val withoutLabel = KitLampPanelRules.clearOfLabels(room, total, spans)
+    // When the full room cuts only a section label (that label then lies fully out of view), keep every row instead
+    // of dropping its whole group: wider system fonts can push the list just past the room while its rows still fit.
+    val view = if (withoutLabel != room) maxOf(whole, withoutLabel) else whole
+    return KitLampPanelRules.clearOfLabels(view, total, spans)
 }
 
 /** A fade at a cut edge while there is more past it. Reverse scrolling: 0 is the bottom. */
