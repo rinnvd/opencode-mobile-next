@@ -675,6 +675,21 @@ jobs:
           path: native/**/build/test-results/**/*.xml
           retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
           if-no-files-found: ignore
+      # The pictures a failed golden test drew, for visual review of pixel diffs without re-running locally.
+      - name: Pack the golden actuals this run drew
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p native/reports
+          find native -path '*/build/golden-actual/*' -type f -name '*.png' | sort > "$RUNNER_TEMP/golden-actual.txt" || true
+          if [ -s "$RUNNER_TEMP/golden-actual.txt" ]; then tar czf native/reports/golden-actual-custom.tgz -T "$RUNNER_TEMP/golden-actual.txt"; fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: golden-actual-custom
+          path: native/reports/golden-actual-custom.tgz
+          retention-days: 3
+          if-no-files-found: ignore
 
   detekt:
     name: detekt
