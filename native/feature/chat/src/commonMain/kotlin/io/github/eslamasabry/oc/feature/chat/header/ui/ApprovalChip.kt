@@ -27,6 +27,7 @@ import io.github.eslamasabry.oc.ui.kit.KitText
 import io.github.eslamasabry.oc.ui.kit.choice.KitChoice
 import io.github.eslamasabry.oc.ui.kit.choice.KitChoiceList
 import io.github.eslamasabry.oc.ui.kit.modal.KitSheet
+import io.github.eslamasabry.oc.ui.kit.theme.LocalKitTokens
 import io.github.eslamasabry.oc.ui.kit.row.KitSwitchRow
 import io.github.eslamasabry.oc.ui.kit.state.KitDetailsFold
 import io.github.eslamasabry.oc.ui.kit.state.KitNotice
@@ -284,8 +285,9 @@ private fun ApprovalSheet(state: ApprovalChipUi, actions: ApprovalChipActions) {
 @Composable
 private fun FolderLimitsSettings(state: ApprovalChipUi, actions: ApprovalChipActions) {
     val outside = stringResource(Res.string.approvalsFolderTitle)
+    val sectionGap = LocalKitTokens.current.sectionGap.dp
     Column(Modifier.fillMaxWidth().testTag("approvals-folder-limits")) {
-        KitSectionLabel(outside)
+        KitSectionLabel(outside, gapBefore = 0.dp)
         KitChoiceList(
             choices =
                 listOf(
@@ -297,7 +299,7 @@ private fun FolderLimitsSettings(state: ApprovalChipUi, actions: ApprovalChipAct
             modifier = Modifier.testTag("approvals-outside"),
             onSelect = actions::chooseOutside,
         )
-        KitSectionLabel(stringResource(Res.string.approvalsToolsTitle))
+        KitSectionLabel(stringResource(Res.string.approvalsToolsTitle), gapBefore = sectionGap)
         state.askTools.forEach { tool ->
             KitRow(
                 title = tool,
