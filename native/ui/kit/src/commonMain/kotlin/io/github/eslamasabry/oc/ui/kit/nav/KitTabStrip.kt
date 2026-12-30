@@ -616,9 +616,10 @@ internal fun TabStrip(
         ) { measurables, constraints ->
             val n = tabs.size
             val pad = gutter.roundToPx()
-            // A tab's natural width comes from its intrinsic width, so each tab is measured once, at the packed width
-            // the layout chooses before the first frame.
-            val natural = IntArray(n) { measurables[1 + it].maxIntrinsicWidth(constraints.maxHeight) }
+            // A tab's natural width comes from its intrinsic width, floored by the touch target its sizeIn keeps, so
+            // each tab is measured once, at the packed width the layout chooses before the first frame.
+            val floor = tokens.minTarget.dp.roundToPx()
+            val natural = IntArray(n) { maxOf(measurables[1 + it].maxIntrinsicWidth(constraints.maxHeight), floor) }
             // A strip whose tabs have no resting place across the window packs its air from the first layout, so the
             // packed strip never moves the words after the first frame.
             fun around(pack: Int): StripLayout {
